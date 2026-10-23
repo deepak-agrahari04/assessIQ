@@ -8,6 +8,8 @@ import authRouter from './routes/auth.routes.js';
 import userRouter from './routes/user.route.js';
 import interviewRouter from './routes/interview.route.js';
 import walletRouter from './routes/wallet.routes.js';
+import assessmentRouter from './routes/assessment.routes.js';
+import candidateRouter from './routes/candidate.routes.js';
 
 const app = express();
 app.use(cors({
@@ -28,6 +30,8 @@ app.use('/api/auth', authRouter);
 app.use('/api/user', userRouter);
 app.use('/api/wallet', walletRouter);
 app.use('/api/payment', walletRouter); // Backwards-compatibility alias
+app.use('/api/assessment', assessmentRouter);
+app.use('/api/candidate', candidateRouter);
 app.use('/api/interview', interviewRouter);
 
 const PORT = process.env.PORT || 8000;

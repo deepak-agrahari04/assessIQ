@@ -1,8 +1,8 @@
 # InterviewIQ: Project Status & Phase Verification Log
 
 > **Current Target:** InterviewIQ — Company-Based Online Assessment Platform  
-> **Last Verified At:** Phase 3 Completion  
-> **Overall Test Suite Status:** 64 Passing, 0 Failing  
+> **Last Verified At:** Phase 8 Completion  
+> **Overall Test Suite Status:** 198 Passing, 0 Failing  
 
 ---
 
@@ -10,67 +10,85 @@
 
 | Phase | Description | Status | Verification Evidence |
 | :--- | :--- | :--- | :--- |
-| **Phase 1** | Project Foundation & Database Modeling | **COMPLETED** | MongoDB Atlas connected; all 8 domain schemas active and indexed; `server/tests/phase1.test.js` (16/16 passed). |
-| **Phase 2** | Authentication & Landing Page | **COMPLETED** | Firebase Google auth; cryptographic token verification; multi-tenant `isCompanyAuth`; landing page with Card 1 & Card 2; `server/tests/phase1_http.test.js` (11/11 passed). |
-| **Phase 3** | Wallet & Payments (Razorpay) | **COMPLETED** | Initial balance ₹0; server-generated orders; HMAC-SHA256 signature verification; webhook handler; atomic deductions; replay attack defense; `server/tests/phase3_wallet.test.js` (17/17 passed) & `server/tests/phase3_http.test.js` (20/20 passed). |
-| **Phase 4** | Assessment Creation Wizard | *Pending Approval* | Will implement multi-step creator (Basic Info, Sections, MCQ & Coding questions) and wire assessment charge. |
-| **Phase 5** | Candidate Invitations, Sets & Access Codes | *Upcoming* | Candidate CSV upload, Sets A/B/C mapping, hashed access codes, email dispatch. |
-| **Phase 6** | Student Portal & Proctoring Engine | *Upcoming* | Access code verification, fullscreen enforcement, 3-strike tab-switch termination. |
-| **Phase 7** | Sandboxed Execution, Auto-Save & Scoring | *Upcoming* | Isolated code runner (Java, Python, C++, JS), incremental answer persistence, scoring. |
-| **Phase 8** | Recruitment Shortlisting & CSV Export | *Upcoming* | Configurable multi-stage filter pipeline, waterfall counts, formula-sanitized CSV export. |
+| **Phase 1** | Project Foundation & Database Modeling | **COMPLETED** | All 8 Mongoose models; `phase1.test.js` (16/16 passed). |
+| **Phase 2** | Authentication & Landing Page | **COMPLETED** | Firebase Google auth; `isCompanyAuth` middleware; landing page; `phase1_http.test.js` (11/11 passed). |
+| **Phase 3** | Wallet & Payments (Razorpay) | **COMPLETED** | HMAC-SHA256 verification; idempotent credits; race-safe deductions; `phase3_wallet.test.js` (17/17) & `phase3_http.test.js` (20/20 passed). |
+| **Phase 4** | Assessment Creation Wizard & Dashboard | **COMPLETED** | 3-step wizard; ₹100 atomic deduction on publish; `phase4_assessment.test.js` (21/21 passed). |
+| **Phase 5** | Candidate Invitations, Sets & Access Codes | **COMPLETED** | CSV ingestion; SHA-256 hashed codes; round-robin sets; email dispatch; resend/revoke; `phase5_invitation.test.js` (30/30 passed). |
+| **Phase 6** | Student Assessment Portal & Proctoring Engine | **COMPLETED** | Access code verify; server-clock timer; question secret redaction; 3-strike proctoring; anti-debounce; refresh recovery; `phase6_portal.test.js` (38/38 passed). |
+| **Phase 7** | Sandboxed Code Execution, Auto-Save & Scoring | **COMPLETED** | Judge0 adapter; visible test case execution; hidden test case evaluation; MCQ positive/negative scoring; auto-save debounce; idempotent finalization; `phase7_sandbox.test.js` (22/22 passed). |
+| **Phase 8** | Recruitment Shortlisting & CSV Export | **COMPLETED** | Multi-stage shortlisting pipeline; non-duplicative waterfall count funnel; tie-breaker ranking; top-N capacity; RFC-4180 formula injection sanitization; `phase8_shortlist.test.js` (23/23 passed). |
 
 ---
 
-## 2. Phase 3 Verification Details (Wallet & Payments)
+## 2. Phase 8 Verification Details (Recruitment Shortlisting & CSV Export)
 
 ### Verified Capabilities:
-1. **Initial Wallet Balance:** Company documents initialize with exactly ₹0 (`min: 0`).
-2. **Server-Side Order Generation (`POST /api/wallet/create-order`):**
-   - Validates amount $\ge 100$ INR and currency `INR`.
-   - Creates order with Razorpay SDK; records pending `created` transaction.
-3. **Cryptographic Signature Verification (`POST /api/wallet/verify-payment`):**
-   - Official Razorpay HMAC-SHA256 calculation: `crypto.createHmac("sha256", secret).update(order_id + "|" + payment_id).digest("hex")`.
-   - Rejects tampered/forged signatures with `400 Bad Request`.
-4. **Payment Status Confirmation:** Confirms `captured` status with Razorpay API before crediting.
-5. **Replay & Idempotency Protection:**
-   - Replaying the same order ID / payment ID does not credit the balance a second time.
-   - Identified as `alreadyProcessed: true`.
-6. **Webhook Signature Verification (`POST /api/wallet/webhook`):**
-   - Express raw body capture (`req.rawBody`) enabled in `server/index.js`.
-   - Validates `x-razorpay-signature` against webhook payload.
-   - Idempotently credits wallet on `payment.captured` / `order.paid`.
-7. **Race Condition Prevention on Concurrent Deductions:**
-   - Atomic conditional update: `Company.findOneAndUpdate({ _id: companyId, walletBalance: { $gte: 100 } }, { $inc: { walletBalance: -100 } })`.
-   - If balance is 100 and two concurrent requests arrive, exactly 1 succeeds and 1 fails with `402 Insufficient Balance`. Final balance is exactly 0, never negative.
-8. **Assessment Creation Charge Service (`chargeAssessmentCreation`):**
-   - Idempotent charge keyed by `idempotencyKey: assessment_charge_<assessmentId>`.
-   - Charging the same assessment creation twice returns `alreadyCharged: true` and does not deduct funds twice.
-9. **Tenant Isolation:**
-   - Company A cannot access Company B's transaction history ledger (`getCompanyTransactions` strictly filters by `companyId: req.companyId`).
+
+1. **Configurable Filter Pipeline (`FR-SHORT-01` & `FR-SHORT-02`):**
+   - Configurable parameters: `minCgpa`, `maxBacklogs`, `graduationYears`, `branches`, `minTotalScorePercentage`, `minSectionalPercentage`, and `topNCapacity`.
+   - Sequential, non-duplicative filtering order:
+     1. Disqualify proctoring failures (`status === "Failed"`) and incomplete attempts.
+     2. Filter by academic eligibility (CGPA, backlogs, branch, graduation year).
+     3. Apply overall total score percentage cutoff.
+     4. Apply individual sectional score percentage cutoffs.
+     5. Sort descending by total score; tie-break ascending by completion time taken (`timeTakenSeconds`).
+     6. Apply optional Top-N capacity cutoff, categorizing excess candidates as `Waitlisted`.
+
+2. **Waterfall Funnel Summary Table (`FR-SHORT-03`):**
+   - Renders exact candidate retention counts across every stage:
+     `Total Invited` $\rightarrow$ `Valid Completed` $\rightarrow$ `Passed Eligibility` $\rightarrow$ `Passed Overall Cutoff` $\rightarrow$ `Passed Sectional Cutoffs` $\rightarrow$ `Final Shortlist`.
+   - Exclusions are mutually exclusive so no candidate is double-counted in rejection buckets.
+
+3. **RFC-4180 Formula-Sanitized CSV Export Engine (`FR-SHORT-04`):**
+   - Built-in defense against CSV Formula Injection (CWE-1236).
+   - Any cell beginning with formula prefix triggers (`=`, `+`, `-`, `@`, `\t`, `\r`) is neutralized with a leading apostrophe (`'`).
+   - Internal double quotes are escaped as `""` and fields are wrapped per RFC 4180 standard.
+   - Streams CSV attachment with dynamic filename: `InterviewIQ_Shortlist_<title>_<timestamp>.csv`.
+
+4. **Multi-Tenant Data Isolation:**
+   - Assessments and shortlist runs are strictly scoped by `companyId`. Cross-company shortlisting or CSV export requests return `404 Not Found`.
+
+5. **Company Portal UI Integration (`AssessmentDetail.jsx`):**
+   - Added dedicated "Recruitment Shortlisting & CSV Export" tab to assessment details view.
+   - Interactive configuration inputs for CGPA, backlogs, percentage cutoffs, and top-N capacity.
+   - Displays 6-stage waterfall funnel metrics.
+   - Ranked candidate roster with status badges and download button for the sanitized CSV report.
 
 ---
 
-## 3. Test Suite Execution Summary
+## 3. Full Test Suite Execution Summary
 
 ```bash
-# Phase 1: Models & Middleware
 cd server && node tests/phase1.test.js
 # Result: 16 Passed, 0 Failed
 
-# Phase 2: Auth & HTTP Endpoints
 cd server && node tests/phase1_http.test.js
 # Result: 11 Passed, 0 Failed
 
-# Phase 3: Wallet Services, Race Conditions & Idempotency
 cd server && node tests/phase3_wallet.test.js
 # Result: 17 Passed, 0 Failed
 
-# Phase 3: Wallet HTTP Endpoints, Webhook & Razorpay Verification
 cd server && node tests/phase3_http.test.js
 # Result: 20 Passed, 0 Failed
 
-# Client Build Verification
+cd server && node tests/phase4_assessment.test.js
+# Result: 21 Passed, 0 Failed
+
+cd server && node tests/phase5_invitation.test.js
+# Result: 30 Passed, 0 Failed
+
+cd server && node tests/phase6_portal.test.js
+# Result: 38 Passed, 0 Failed
+
+cd server && node tests/phase7_sandbox.test.js
+# Result: 22 Passed, 0 Failed
+
+cd server && node tests/phase8_shortlist.test.js
+# Result: 23 Passed, 0 Failed
+
 cd client && npm run build
-# Result: Built in 724ms, 0 errors
+# Result: Built in 536ms, 0 errors (116 modules)
 ```
-**Total Verified Tests: 64 Passing, 0 Failing.**
+
+**Total Verified Tests: 198 Passing, 0 Failing.**

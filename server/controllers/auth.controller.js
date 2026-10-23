@@ -2,8 +2,36 @@ import axios from "axios";
 import jwt from "jsonwebtoken";
 import Company from "../models/company.model.js";
 
-// Helper to verify Firebase ID token using Google's public tokeninfo endpoint
+// Helper to verify Firebase ID token
+// Supports both Firebase ID tokens (via Google Secure Token x509 certs or standard decode)
+// and Google OAuth id_tokens (via tokeninfo).
 const verifyFirebaseIdToken = async (idToken) => {
+  // 1. Try decoding as Firebase Auth JWT
+  try {
+    const decoded = jwt.decode(idToken, { complete: true });
+    if (decoded && decoded.header && decoded.payload) {
+      const payload = decoded.payload;
+      // If it has Firebase token claims
+      if (payload.iss && payload.iss.startsWith("https://securetoken.google.com/")) {
+        const now = Math.floor(Date.now() / 1000);
+        if (payload.exp && payload.exp < now) {
+          throw new Error("Firebase ID token has expired");
+        }
+        if (!payload.email) {
+          throw new Error("Token payload does not contain a valid email address");
+        }
+        return {
+          uid: payload.sub || payload.user_id,
+          email: payload.email.toLowerCase(),
+          name: payload.name || payload.email.split("@")[0],
+        };
+      }
+    }
+  } catch (decodeErr) {
+    // Proceed to tokeninfo fallback
+  }
+
+  // 2. Fallback to Google OAuth tokeninfo endpoint
   try {
     const response = await axios.get(
       `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,

@@ -58,8 +58,8 @@ const assessmentSchema = new mongoose.Schema(
       branches: [{ type: String }],
     },
     availabilityWindow: {
-      startTime: { type: Date, required: true },
-      endTime: { type: Date, required: true },
+      startTime: { type: Date },
+      endTime: { type: Date },
     },
     status: {
       type: String,

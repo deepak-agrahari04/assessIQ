@@ -43,7 +43,7 @@ function Navbar() {
             </div>
             <div className="flex flex-col">
               <span className="font-bold text-lg text-gray-900 tracking-tight leading-tight">
-                InterviewIQ
+                AssessIQ
               </span>
               <span className="text-[10px] text-gray-500 font-medium tracking-wide uppercase">
                 Assessment Platform

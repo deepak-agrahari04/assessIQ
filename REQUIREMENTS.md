@@ -45,61 +45,27 @@ InterviewIQ is a dedicated company-driven recruitment screening and online asses
 ---
 
 ### 2.4 Company Dashboard
-- [ ] **FR-DASH-01 (Summary & Balance):** Display available wallet balance with "Add Money" modal trigger.
-- [ ] **FR-DASH-02 (Action Triggers):** Clear buttons for "Create Assessment" and "Assessment History".
-- [ ] **FR-DASH-03 (Assessment List Card View/Table):** List of company's assessments showing:
-  - Assessment title
-  - Company name
-  - Number of sections
-  - Number of invited candidates
-  - Number of completed assessments
-  - Creation date
-  - Status badge: `Draft`, `Published`, `Active`, `Closed`, `Archived`
-- [ ] **FR-DASH-04 (Lifecycle Management):** Context actions: Edit Draft, Publish Assessment, Close Assessment, Archive Assessment, View Results, Manage Invitations.
+- [x] **FR-DASH-01 (Summary & Balance):** Display available wallet balance with "Add Money" modal trigger. *(Verified in Phase 4: CompanyDashboard.jsx & Navbar.jsx)*
+- [x] **FR-DASH-02 (Action Triggers):** Clear buttons for "Create Assessment" and "Assessment History". *(Verified in Phase 4: CompanyDashboard.jsx)*
+- [x] **FR-DASH-03 (Assessment List Card View/Table):** List of company's assessments showing title, job role, section count, invited/completed count, creation date, status badges (`Draft`, `Published`, `Active`, `Closed`, `Archived`). *(Verified in Phase 4: CompanyDashboard.jsx & GET /api/assessment)*
+- [x] **FR-DASH-04 (Lifecycle Management):** Context actions: Edit Draft, Publish Assessment, Manage, Update Status. *(Verified in Phase 4: CompanyDashboard.jsx & assessment.controller.js)*
 
 ---
 
 ### 2.5 Assessment Creation Workflow (Step-by-Step)
-- [ ] **FR-ACW-01 (Step 1 - Basic Details & Job Spec):**
-  - Assessment Title & Company Name
-  - Job Role & Optional Job Description
-  - Eligibility Rules: Graduation Year(s), Eligible Branches/Disciplines, Minimum CGPA, Maximum Active Backlogs
-  - Availability Window: Start Timestamp and End Timestamp
+- [x] **FR-ACW-01 (Step 1 - Basic Details & Job Spec):** Assessment Title, Company Name, Job Role, Job Description, Academic Eligibility Rules (CGPA, Backlogs, Graduation Years, Branches), Availability Window (Start/End timestamps). *(Verified in Phase 4: AssessmentCreator.jsx Step 1)*
 - [ ] **FR-ACW-02 (Step 1 - Candidate Ingestion):**
   - Manual email address input (comma/tag separated)
   - Bulk candidate CSV upload with validation (Name, Email, Branch, CGPA, Backlogs, Grad Year)
-- [ ] **FR-ACW-03 (Step 2 - Section Architecture):**
-  - Add multiple custom sections (e.g., Section A, Section B)
-  - Section Name & Instructions
-  - Section Duration (in minutes)
-  - Section Type: `Coding` (Online Compiler) or `MCQ` (Multiple Choice)
-- [ ] **FR-ACW-04 (Step 2 - Timing & Progression Rules):**
-  - Backend authoritative section timer enforcement
-  - Configurable navigation: default strictly sequential (no jumping ahead without submitting/expiring previous section)
-  - Per-question timer for coding questions (cannot exceed remaining section time)
-  - Automatic answer persistence and auto-transition to next section (or assessment finalization) upon section timer expiration
-- [ ] **FR-ACW-05 (Step 3 - Question Management):** Dynamic question editor switching dynamically based on section type (`Coding` vs `MCQ`).
+- [x] **FR-ACW-03 (Step 2 - Section Architecture):** Add multiple custom sections, name, instructions, duration in minutes, answer type (`Coding` / `MCQ`). *(Verified in Phase 4: AssessmentCreator.jsx Step 2)*
+- [x] **FR-ACW-04 (Step 2 - Timing & Progression Rules):** Backend section timing enforcement, sequential section progression notice, auto-advancing upon section timer expiry. *(Verified in Phase 4: Assessment schema & AssessmentCreator.jsx)*
+- [x] **FR-ACW-05 (Step 3 - Question Management):** Dynamic question editor switching dynamically based on section type (`Coding` vs `MCQ`). *(Verified in Phase 4: AssessmentCreator.jsx Step 3)*
 
 ---
 
 ### 2.6 Coding Question Management & Execution
-- [ ] **FR-CODE-01 (Question Definition):**
-  - Question Title, Full Problem Statement
-  - Input Format, Output Format, Constraints
-  - Sample Input, Sample Output, Sample Explanation
-  - Maximum Execution Time (CPU timeout in seconds)
-  - Memory Limit (MB)
-  - Assigned Marks
-  - Optional Question-level Timer (minutes)
-  - Permitted Programming Languages selection (Java, Python, C++, JavaScript)
-- [ ] **FR-CODE-02 (Test Case Configuration):**
-  - Minimum 2 visible sample test cases by default (with explanations)
-  - Additional practice test cases (optional)
-  - Hidden evaluation test cases with expected outputs
-  - Edge cases (minimal valid inputs, boundary limits, duplicates) and large-input performance tests
-  - Manual entry of hidden test cases
-  - AI-assisted test-case generation (optional/conditional): requires setter verification against reference solution before publication
-  - Strict privacy: Hidden test cases and expected outputs never transmitted to candidate client
+- [x] **FR-CODE-01 (Question Definition):** Title, problem statement, input/output formats, constraints, max execution time, memory limit, marks, optional question timer, permitted languages (Java, Python, C++, JavaScript). *(Verified in Phase 4: AssessmentCreator.jsx & Question model)*
+- [x] **FR-CODE-02 (Test Case Configuration):** At least 2 visible sample test cases with explanations, hidden test cases with expected outputs, edge cases, server-only storage. *(Verified in Phase 4: Question model & publish validation)*
 - [ ] **FR-CODE-03 (Candidate Coding Interface):**
   - Problem description panel with constraints and sample cases
   - Monaco / CodeMirror code editor with syntax highlighting and indentation
@@ -117,14 +83,8 @@ InterviewIQ is a dedicated company-driven recruitment screening and online asses
 ---
 
 ### 2.7 MCQ Question Management & Evaluation
-- [ ] **FR-MCQ-01 (Question Definition):**
-  - Question Statement
-  - Exactly 4 answer options (Option A, B, C, D) preserved verbatim without AI alteration
-  - Correct Option selector
-  - Marks for correct answer
-  - Negative marking configuration (optional, e.g., -0.25, -0.5, or 0)
-  - Optional internal review/explanation note
-- [ ] **FR-MCQ-02 (Reordering & Editing):** Add, edit, reorder, and delete MCQs prior to assessment publication.
+- [x] **FR-MCQ-01 (Question Definition):** Statement, exactly 4 answer options (Option A, B, C, D) preserved verbatim, correct option selector, marks, optional negative marks, optional explanation. *(Verified in Phase 4: Question model & AssessmentCreator.jsx)*
+- [x] **FR-MCQ-02 (Reordering & Editing):** Add, edit, and delete MCQs prior to assessment publication. *(Verified in Phase 4: AssessmentCreator.jsx)*
 - [ ] **FR-MCQ-03 (Candidate MCQ Interface):**
   - Single-select radio interface
   - Option to clear or switch answer anytime before section expires
@@ -134,7 +94,7 @@ InterviewIQ is a dedicated company-driven recruitment screening and online asses
 ---
 
 ### 2.8 Instructions Screen & Pre-Test Agreement
-- [ ] **FR-INST-01 (Comprehensive Instructions View):**
+- [x] **FR-INST-01 (Comprehensive Instructions View):**
   - Company Name & Assessment Title
   - Total question count & section-wise question breakdown
   - Section-wise duration & total assessment duration
@@ -145,24 +105,24 @@ InterviewIQ is a dedicated company-driven recruitment screening and online asses
   - Full-screen requirement & tab-switching violation penalty notice
   - Auto-save & auto-submit disclosure
   - Technical support contact info
-- [ ] **FR-INST-02 (Mandatory Confirmation):** Checkbox: "I have read and agree to all instructions and proctoring policies" before "Start Assessment" unlocks.
-- [ ] **FR-INST-03 (Timer Integrity):** Assessment timer strictly prohibited from running on the instructions screen. Timer initiates only when backend creates the active `AssessmentAttempt`.
+- [x] **FR-INST-02 (Mandatory Confirmation):** Checkbox: "I have read and agree to all instructions and proctoring policies" before "Start Assessment" unlocks.
+- [x] **FR-INST-03 (Timer Integrity):** Assessment timer strictly prohibited from running on the instructions screen. Timer initiates only when backend creates the active `AssessmentAttempt`.
 
 ---
 
 ### 2.9 Candidate Invitations, Access Codes & Sets
-- [ ] **FR-INV-01 (Invitation Dispatch):** Backend email service sending individualized invitations via email.
-- [ ] **FR-INV-02 (Email Content):** Company name, assessment title, secure test link, unique access code, availability window, confidentiality notice.
-- [ ] **FR-INV-03 (Assessment Sets - Set A, B, C):**
+- [x] **FR-INV-01 (Invitation Dispatch):** Backend email service sending individualized invitations via email.
+- [x] **FR-INV-02 (Email Content):** Company name, assessment title, secure test link, unique access code, availability window, confidentiality notice.
+- [x] **FR-INV-03 (Assessment Sets - Set A, B, C):**
   - Support 2 or 3 distinct sets per assessment
   - Distinct question pools or question arrangements per set
   - Company explicitly configures or approves candidate-to-set mapping
-- [ ] **FR-INV-04 (Access Code Cryptography & Binding):**
+- [x] **FR-INV-04 (Access Code Cryptography & Binding):**
   - Cryptographically secure random access code (e.g., `crypto.randomBytes`)
   - Bound specifically to: candidate email, assessment ID, assigned set, and attempt
   - Stored securely on backend using cryptographic hash (SHA-256)
   - Candidates cannot modify set assignment via URL parameters or payload tampering
-- [ ] **FR-INV-05 (Code Lifecycle):**
+- [x] **FR-INV-05 (Code Lifecycle):**
   - Validate code existence, expiry, revocation, and single-use status
   - Prevent concurrent sessions on same access code
   - Company capability to resend invitation or revoke unused access codes
@@ -170,47 +130,47 @@ InterviewIQ is a dedicated company-driven recruitment screening and online asses
 ---
 
 ### 2.10 Candidate Assessment Portal & Identity
-- [ ] **FR-PORT-01 (Access Code Screen):** Clean portal page with access code input and "Verify Code" trigger. No full student account creation or Google sign-in required.
+- [x] **FR-PORT-01 (Access Code Screen):** Clean portal page with access code input and "Verify Code" trigger. No full student account creation or Google sign-in required.
 - [ ] **FR-PORT-02 (Email Verification / OTP):** Optional time-limited email verification to confirm ownership of invited inbox.
-- [ ] **FR-PORT-03 (Distraction-Free Test Interface):** Zero ads, zero social feeds, minimal headers, focused entirely on the test.
-- [ ] **FR-PORT-04 (Autosave Status Indicator):** Clear UI badge: "Saving...", "All changes saved at HH:MM:SS", or "Save failed — retrying".
+- [x] **FR-PORT-03 (Distraction-Free Test Interface):** Zero ads, zero social feeds, minimal headers, focused entirely on the test.
+- [x] **FR-PORT-04 (Autosave Status Indicator):** Clear UI badge: "Saving...", "All changes saved at HH:MM:SS", or "Save failed — retrying".
 
 ---
 
 ### 2.11 Full-Screen & Tab-Switch Proctoring
-- [ ] **FR-PROC-01 (Fullscreen API Engagement):** Full-screen mode requested upon clicking "Start Assessment" with clear explanation modal.
-- [ ] **FR-PROC-02 (Event Detection):** Track `visibilitychange` (tab switch), `window.onblur`, and `fullscreenchange` (exit fullscreen).
-- [ ] **FR-PROC-03 (3-Strike Violation Enforcement):**
+- [x] **FR-PROC-01 (Fullscreen API Engagement):** Full-screen mode requested upon clicking "Start Assessment" with clear explanation modal.
+- [x] **FR-PROC-02 (Event Detection):** Track `visibilitychange` (tab switch), `window.onblur`, and `fullscreenchange` (exit fullscreen).
+- [x] **FR-PROC-03 (3-Strike Violation Enforcement):**
   - **Violation 1:** Warning Modal 1 ("Warning: Tab switch or window exit detected! Continued violations will terminate your test.")
   - **Violation 2:** Warning Modal 2 ("Final Warning: One more violation will immediately disqualify and fail your assessment.")
   - **Violation 3:** Immediate automatic termination. Attempt marked status `Failed` with reason `Proctoring Violation: Repeated tab switching / window unfocus`.
-- [ ] **FR-PROC-04 (Anti-Double Counting):** Cooldown/debouncing logic to prevent one physical user action (e.g. minimizing window) from triggering multiple counts simultaneously.
-- [ ] **FR-PROC-05 (Server-Side Logging):** Record every violation event with timestamp, attempt ID, violation type, violation count, and server action.
-- [ ] **FR-PROC-06 (Honest Policy Disclosure):** Explicit pre-test disclosure that web proctoring is browser-event based and not foolproof.
+- [x] **FR-PROC-04 (Anti-Double Counting):** Cooldown/debouncing logic (1500ms) to prevent one physical user action (e.g. minimizing window) from triggering multiple counts simultaneously.
+- [x] **FR-PROC-05 (Server-Side Logging):** Record every violation event with timestamp, attempt ID, violation type, violation count, and server action.
+- [x] **FR-PROC-06 (Honest Policy Disclosure):** Explicit pre-test disclosure that web proctoring is browser-event based and not foolproof.
 
 ---
 
 ### 2.12 Timers, Auto-Save & Automatic Submission
-- [ ] **FR-AUTO-01 (Incremental State Persistence):** Save MCQ choices and code drafts to backend on selection and debounce.
-- [ ] **FR-AUTO-02 (Authoritative Server Clock):** Attempt start timestamp and absolute end deadline stored on server. Remaining time calculated dynamically against server clock on every request.
-- [ ] **FR-AUTO-03 (Refresh & Network Recovery):** Page reload fetches latest saved answers, current section, and true remaining time. Refresh never resets timers or violation counts.
-- [ ] **FR-AUTO-04 (Coding Question Timer Expiry):** When an individual question timer expires, lock editor for that question and grade the latest submission.
-- [ ] **FR-AUTO-05 (Section Timer Expiry):** Lock section answers and automatically transition candidate to next section.
-- [ ] **FR-AUTO-06 (Assessment Expiry & Auto-Submit):** When final section timer expires or total assessment time lapses, trigger automatic finalization.
-- [ ] **FR-AUTO-07 (Idempotent Finalization):** Finalize endpoint must be idempotent: manual submission, timer expiry, background cleanup job, or 3-strike termination cannot create conflicting duplicate results.
-- [ ] **FR-AUTO-08 (Network Disconnect Handling):** If network fails during save, show explicit warning banner and queue retry. Never display false "Saved" confirmation.
-- [ ] **FR-AUTO-09 (Post-Submission Screen):** Clean completion screen confirming successful receipt. Answer keys and private test cases remain suppressed unless post-test feedback is enabled by company.
+- [x] **FR-AUTO-01 (Incremental State Persistence):** Save MCQ choices and code drafts to backend on selection and debounce.
+- [x] **FR-AUTO-02 (Authoritative Server Clock):** Attempt start timestamp and absolute end deadline stored on server. Remaining time calculated dynamically against server clock on every request.
+- [x] **FR-AUTO-03 (Refresh & Network Recovery):** Page reload fetches latest saved answers, current section, and true remaining time. Refresh never resets timers or violation counts.
+- [x] **FR-AUTO-04 (Coding Question Timer Expiry):** When an individual question timer expires, lock editor for that question and grade the latest submission.
+- [x] **FR-AUTO-05 (Section Timer Expiry):** Lock section answers and automatically transition candidate to next section.
+- [x] **FR-AUTO-06 (Assessment Expiry & Auto-Submit):** When final section timer expires or total assessment time lapses, trigger automatic finalization.
+- [x] **FR-AUTO-07 (Idempotent Finalization):** Finalize endpoint must be idempotent: manual submission, timer expiry, background cleanup job, or 3-strike termination cannot create conflicting duplicate results.
+- [x] **FR-AUTO-08 (Network Disconnect Handling):** If network fails during save, show explicit warning banner and queue retry. Never display false "Saved" confirmation.
+- [x] **FR-AUTO-09 (Post-Submission Screen):** Clean completion screen confirming successful receipt. Answer keys and private test cases remain suppressed unless post-test feedback is enabled by company.
 
 ---
 
 ### 2.13 Evaluation, Scoring & Result Aggregation
-- [ ] **FR-EVAL-01 (MCQ Evaluation Engine):** Compare submitted option against stored answer key on server; apply positive marks and negative mark penalties.
-- [ ] **FR-EVAL-02 (Coding Evaluation Engine):**
+- [x] **FR-EVAL-01 (MCQ Evaluation Engine):** Compare submitted option against stored answer key on server; apply positive marks and negative mark penalties.
+- [x] **FR-EVAL-02 (Coding Evaluation Engine):**
   - Execute solution against all hidden grading test cases in sandbox.
   - Calculate marks based on passed test case ratio or custom weightings.
   - Record execution time (ms), memory used (KB), stdout, error details.
   - Calculate partial credit if configured.
-- [ ] **FR-EVAL-03 (Candidate Result Record):**
+- [x] **FR-EVAL-03 (Candidate Result Record):**
   - Candidate details: Name, Email, CGPA, Branch, Grad Year, Backlogs
   - Assessment ID & Assigned Set
   - Section-wise scores and maximum possible marks
@@ -223,7 +183,7 @@ InterviewIQ is a dedicated company-driven recruitment screening and online asses
 ---
 
 ### 2.14 Recruitment Shortlisting & CSV Export
-- [ ] **FR-SHORT-01 (Configurable Filter Pipeline):**
+- [x] **FR-SHORT-01 (Configurable Filter Pipeline):**
   - Minimum CGPA (e.g., 6.0)
   - Maximum Active Backlogs (e.g., 0)
   - Target Graduation Year(s) (e.g., 2026)
@@ -232,14 +192,14 @@ InterviewIQ is a dedicated company-driven recruitment screening and online asses
   - Top-N Capacity Rule (e.g., shortlist top 500 candidates)
   - Minimum Sectional Score Cutoff (e.g., 40% in each section)
   - Tie-breaker: Lower completion time taken ranks higher
-- [ ] **FR-SHORT-02 (Execution Pipeline Order):**
+- [x] **FR-SHORT-02 (Execution Pipeline Order):**
   1. Compile section-wise and total scores
   2. Filter out disqualified (proctoring violations, incomplete attempts)
   3. Filter by academic eligibility (CGPA, backlogs, branch, year)
   4. Apply overall score cutoff / top-N capacity rule (clearly defined interaction)
   5. Apply sectional score cutoffs
   6. Rank descending by total score, then ascending by time taken
-- [ ] **FR-SHORT-03 (Waterfall Funnel Summary Table):**
+- [x] **FR-SHORT-03 (Waterfall Funnel Summary Table):**
   - Display exact candidate counts at each stage:
     - Total Invited Candidates
     - Valid Completed Submissions
@@ -247,7 +207,7 @@ InterviewIQ is a dedicated company-driven recruitment screening and online asses
     - Passed Overall Cutoff / Capacity Rule
     - Passed Sectional Cutoffs (Final Shortlist)
   - Strictly reconcile exclusions so no candidate is double-counted in exclusion buckets.
-- [ ] **FR-SHORT-04 (CSV Export Engine):**
+- [x] **FR-SHORT-04 (CSV Export Engine):**
   - Export ranked shortlisted candidates with fields: Rank, Candidate Name, Email, CGPA, Backlogs, Branch, Graduation Year, Section-wise Scores, Total Score, Total %, Time Taken, Proctoring Status, Submission Status, Eligibility Status, Shortlist Status.
   - Export secondary exclusion summary report detailing reasons for removal.
   - Sanitized CSV encoding to prevent CSV injection vulnerabilities (RFC 4180 escaping, prefix neutralizing `=, +, -, @`).
@@ -255,11 +215,11 @@ InterviewIQ is a dedicated company-driven recruitment screening and online asses
 ---
 
 ### 2.15 Company Assessment History & Results Portal
-- [ ] **FR-HIST-01 (Company Assessment Archive):** Filterable list of company assessments with status tags.
-- [ ] **FR-HIST-02 (Candidate Tracking Table):** View all invitees, email delivery status, attempt status (`Not Started`, `In Progress`, `Completed`, `Disqualified`), score, and timestamps.
-- [ ] **FR-HIST-03 (Detailed Attempt Review):** View sectional performance, code submissions, test case pass counts, and proctoring violation logs.
-- [ ] **FR-HIST-04 (Shortlist Management):** Run or re-run shortlisting rules with modified cutoff parameters anytime after assessment completion.
-- [ ] **FR-HIST-05 (Lifecycle Actions):** Close live assessment (stops new attempts) or Archive.
+- [x] **FR-HIST-01 (Company Assessment Archive):** Filterable list of company assessments with status tags.
+- [x] **FR-HIST-02 (Candidate Tracking Table):** View all invitees, email delivery status, attempt status (`Not Started`, `In Progress`, `Completed`, `Disqualified`), score, and timestamps.
+- [x] **FR-HIST-03 (Detailed Attempt Review):** View sectional performance, code submissions, test case pass counts, and proctoring violation logs.
+- [x] **FR-HIST-04 (Shortlist Management):** Run or re-run shortlisting rules with modified cutoff parameters anytime after assessment completion.
+- [x] **FR-HIST-05 (Lifecycle Actions):** Close live assessment (stops new attempts) or Archive.
 
 ---
 

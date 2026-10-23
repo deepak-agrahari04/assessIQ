@@ -1,38 +1,54 @@
 import React, { useEffect, useState } from "react";
-import { useSelector } from "react-redux";
+import { useSelector, useDispatch } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { FaWallet, FaPlus, FaHistory, FaCalendarAlt, FaUsers, FaCheckCircle } from "react-icons/fa";
+import {
+  FaWallet,
+  FaPlus,
+  FaHistory,
+  FaCalendarAlt,
+  FaUsers,
+  FaCheckCircle,
+  FaEdit,
+  FaLayerGroup,
+  FaClock,
+} from "react-icons/fa";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
 import axios from "axios";
 import { serverUrl } from "../App";
+import { setUserData } from "../redux/userSlice";
 
 function CompanyDashboard() {
   const { userData } = useSelector((state) => state.user);
+  const dispatch = useDispatch();
   const navigate = useNavigate();
   const [assessments, setAssessments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [publishingId, setPublishingId] = useState(null);
+
+  const fetchAssessments = async () => {
+    try {
+      setLoading(true);
+      const res = await axios.get(`${serverUrl}/api/assessment`, {
+        withCredentials: true,
+      });
+      if (res.data?.assessments) {
+        setAssessments(res.data.assessments);
+      }
+    } catch (error) {
+      console.error("Error fetching assessments:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    // If not authenticated, redirect to home
     if (!userData && !loading) {
       navigate("/");
     }
   }, [userData, loading, navigate]);
 
   useEffect(() => {
-    const fetchAssessments = async () => {
-      try {
-        setLoading(true);
-        // Will be populated in Phase 3
-        setAssessments([]);
-      } catch (error) {
-        console.error("Error fetching assessments:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
     if (userData) {
       fetchAssessments();
     } else {
@@ -41,6 +57,40 @@ function CompanyDashboard() {
   }, [userData]);
 
   const walletBalance = userData?.walletBalance ?? userData?.credits ?? 0;
+
+  const handlePublishDirect = async (assessmentId) => {
+    if (walletBalance < 100) {
+      alert("Insufficient wallet balance. ₹100 required to publish an assessment. Please add money via Razorpay.");
+      navigate("/pricing");
+      return;
+    }
+
+    if (!window.confirm("Publishing will deduct ₹100 from your company wallet. Proceed?")) {
+      return;
+    }
+
+    setPublishingId(assessmentId);
+    try {
+      const res = await axios.post(
+        `${serverUrl}/api/assessment/${assessmentId}/publish`,
+        {},
+        { withCredentials: true }
+      );
+
+      if (res.data?.success) {
+        alert("Assessment published successfully!");
+        if (typeof res.data.walletBalance === "number") {
+          dispatch(setUserData({ ...userData, walletBalance: res.data.walletBalance }));
+        }
+        fetchAssessments();
+      }
+    } catch (err) {
+      console.error("Publish error:", err);
+      alert(err.response?.data?.message || "Failed to publish assessment.");
+    } finally {
+      setPublishingId(null);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#f8fafc] flex flex-col">
@@ -82,14 +132,7 @@ function CompanyDashboard() {
 
             {/* Action Buttons */}
             <button
-              onClick={() => {
-                if (walletBalance < 100) {
-                  alert("Minimum balance of ₹100 required to create an assessment. Please add money to your wallet.");
-                  navigate("/pricing");
-                } else {
-                  navigate("/create-assessment");
-                }
-              }}
+              onClick={() => navigate("/create-assessment")}
               className="flex items-center gap-2 bg-black hover:bg-gray-800 text-white font-medium text-sm px-4 py-2.5 rounded-xl transition cursor-pointer shadow-sm"
             >
               <FaPlus size={13} />
@@ -109,7 +152,7 @@ function CompanyDashboard() {
         {/* Assessments List Section */}
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-lg font-bold text-gray-900">
-            Previous Assessments
+            Company Assessments
           </h2>
           <span className="text-xs text-gray-500">
             {assessments.length} assessment{assessments.length === 1 ? "" : "s"}
@@ -132,14 +175,7 @@ function CompanyDashboard() {
               Create your first online recruitment assessment with coding problems or technical MCQs.
             </p>
             <button
-              onClick={() => {
-                if (walletBalance < 100) {
-                  alert("Minimum balance of ₹100 required to create an assessment. Please add money to your wallet.");
-                  navigate("/pricing");
-                } else {
-                  navigate("/create-assessment");
-                }
-              }}
+              onClick={() => navigate("/create-assessment")}
               className="inline-flex items-center gap-2 bg-black text-white text-sm font-medium px-4 py-2 rounded-xl hover:bg-gray-800 transition cursor-pointer"
             >
               <FaPlus size={12} />
@@ -151,46 +187,78 @@ function CompanyDashboard() {
             {assessments.map((item) => (
               <div
                 key={item._id}
-                className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm hover:shadow transition"
+                className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between"
               >
-                <div className="flex items-start justify-between gap-2 mb-3">
-                  <h3 className="font-bold text-gray-900 text-base truncate">
-                    {item.title}
-                  </h3>
-                  <span
-                    className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
-                      item.status === "Active"
-                        ? "bg-green-100 text-green-700"
-                        : item.status === "Draft"
-                        ? "bg-yellow-100 text-yellow-700"
-                        : "bg-gray-100 text-gray-700"
-                    }`}
-                  >
-                    {item.status}
-                  </span>
-                </div>
+                <div>
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <h3 className="font-bold text-gray-900 text-base leading-snug">
+                      {item.title}
+                    </h3>
+                    <span
+                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider ${
+                        item.status === "Published" || item.status === "Active"
+                          ? "bg-green-100 text-green-800"
+                          : item.status === "Draft"
+                          ? "bg-yellow-100 text-yellow-800"
+                          : "bg-gray-100 text-gray-700"
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
 
-                <div className="text-xs text-gray-500 space-y-1.5 mb-4">
-                  <p className="flex items-center gap-2">
-                    <FaUsers size={12} className="text-gray-400" />
-                    <span>{item.candidateCount || 0} Invited Candidates</span>
+                  <p className="text-xs text-gray-500 font-medium mb-3">
+                    Role: <span className="text-gray-800">{item.jobRole}</span>
                   </p>
-                  <p className="flex items-center gap-2">
-                    <FaCheckCircle size={12} className="text-gray-400" />
-                    <span>{item.completedCount || 0} Completed</span>
-                  </p>
+
+                  <div className="text-xs text-gray-500 space-y-1.5 mb-4">
+                    <p className="flex items-center gap-2">
+                      <FaLayerGroup size={12} className="text-gray-400" />
+                      <span>{item.sections?.length || 0} Sections</span>
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <FaUsers size={12} className="text-gray-400" />
+                      <span>{item.candidateCount || 0} Invited Candidates</span>
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <FaCheckCircle size={12} className="text-gray-400" />
+                      <span>{item.completedCount || 0} Completed Submissions</span>
+                    </p>
+                  </div>
                 </div>
 
                 <div className="pt-3 border-t border-gray-100 flex items-center justify-between text-xs">
                   <span className="text-gray-400">
                     {new Date(item.createdAt).toLocaleDateString()}
                   </span>
-                  <button
-                    onClick={() => navigate(`/assessment/${item._id}`)}
-                    className="font-medium text-black hover:underline"
-                  >
-                    Manage →
-                  </button>
+
+                  <div className="flex items-center gap-2">
+                    {item.status === "Draft" ? (
+                      <>
+                        <button
+                          onClick={() => navigate(`/create-assessment/${item._id}`)}
+                          className="flex items-center gap-1 font-semibold text-gray-700 hover:text-black py-1 px-2 rounded hover:bg-gray-100 transition cursor-pointer"
+                        >
+                          <FaEdit size={11} />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          onClick={() => handlePublishDirect(item._id)}
+                          disabled={publishingId === item._id}
+                          className="font-bold text-white bg-green-600 hover:bg-green-700 py-1 px-2.5 rounded-lg transition cursor-pointer text-[11px]"
+                        >
+                          {publishingId === item._id ? "Publishing..." : "Publish (₹100)"}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        onClick={() => navigate(`/assessment/${item._id}`)}
+                        className="font-semibold text-black hover:underline cursor-pointer"
+                      >
+                        Manage →
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}

@@ -2,8 +2,11 @@ import { Route, Routes } from "react-router-dom";
 import Home from "./pages/Home.jsx";
 import Auth from "./pages/Auth.jsx";
 import CompanyDashboard from "./pages/CompanyDashboard.jsx";
+import AssessmentCreator from "./pages/AssessmentCreator.jsx";
+import AssessmentDetail from "./pages/AssessmentDetail.jsx";
 import InterviewHistory from "./pages/InterviewHistory.jsx";
 import Pricing from "./pages/Pricing.jsx";
+import CandidatePortal from "./pages/CandidatePortal.jsx";
 import { useEffect } from "react";
 import axios from "axios";
 import { useDispatch } from "react-redux";
@@ -26,7 +29,6 @@ function App() {
           dispatch(setUserData(result.data));
         }
       } catch (error) {
-        // Fallback to /api/user/current-user if /api/auth/me is unavailable
         try {
           const fallback = await axios.get(
             `${serverUrl}/api/user/current-user`,
@@ -47,8 +49,12 @@ function App() {
       <Route path="/" element={<Home />} />
       <Route path="/auth" element={<Auth />} />
       <Route path="/dashboard" element={<CompanyDashboard />} />
+      <Route path="/create-assessment" element={<AssessmentCreator />} />
+      <Route path="/create-assessment/:id" element={<AssessmentCreator />} />
+      <Route path="/assessment/:id" element={<AssessmentDetail />} />
       <Route path="/history" element={<InterviewHistory />} />
       <Route path="/pricing" element={<Pricing />} />
+      <Route path="/portal" element={<CandidatePortal />} />
     </Routes>
   );
 }
