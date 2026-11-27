@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { serverUrl } from "../App";
+import Editor from "@monaco-editor/react";
 import {
   FaKey,
   FaShieldAlt,
@@ -17,6 +18,8 @@ import {
   FaWifi,
   FaExclamationCircle,
   FaSave,
+  FaVideo,
+  FaMicrophone,
 } from "react-icons/fa";
 
 export default function CandidatePortal() {
@@ -58,12 +61,185 @@ export default function CandidatePortal() {
   const [submitResults, setSubmitResults] = useState({}); // { [questionId]: result }
   const [isRunning, setIsRunning] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [codeError, setCodeError] = useState("");
+  const [showFinalizeConfirm, setShowFinalizeConfirm] = useState(false);
 
   // Proctoring Violations State
   const [violationCount, setViolationCount] = useState(0);
   const [activeWarningModal, setActiveWarningModal] = useState(null);
   const [disqualificationReason, setDisqualificationReason] = useState("");
   const lastViolationTimeRef = useRef(0);
+
+  // Webcam & Microphone Proctoring State
+  const mediaStreamRef = useRef(null);
+  const previewVideoRef = useRef(null);
+  const testVideoRef = useRef(null);
+  const audioContextRef = useRef(null);
+  const [mediaStatus, setMediaStatus] = useState("pending"); // "pending" | "granted" | "denied"
+  const [mediaError, setMediaError] = useState("");
+  const [micLevel, setMicLevel] = useState(0);
+  const [audioAlertBanner, setAudioAlertBanner] = useState(false);
+
+  const stopMediaMonitoring = useCallback(() => {
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
+    }
+    if (audioContextRef.current) {
+      audioContextRef.current.close().catch(() => {});
+      audioContextRef.current = null;
+    }
+  }, []);
+
+  const requestCameraAndMic = async () => {
+    setMediaError("");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+        audio: true,
+      });
+      mediaStreamRef.current = stream;
+      setMediaStatus("granted");
+      if (previewVideoRef.current) {
+        previewVideoRef.current.srcObject = stream;
+      }
+    } catch (err) {
+      setMediaStatus("denied");
+      setMediaError(
+        err?.message || "Camera and Microphone access is required to take this proctored assessment."
+      );
+    }
+  };
+
+  // Attach active stream to video elements when step changes
+  useEffect(() => {
+    if (step === "instructions" && previewVideoRef.current && mediaStreamRef.current) {
+      previewVideoRef.current.srcObject = mediaStreamRef.current;
+    }
+    if (step === "test" && testVideoRef.current && mediaStreamRef.current) {
+      testVideoRef.current.srcObject = mediaStreamRef.current;
+    }
+    if (step === "completed" || step === "disqualified") {
+      stopMediaMonitoring();
+    }
+  }, [step, mediaStatus, stopMediaMonitoring]);
+
+  // Cleanup media streams on unmount
+  useEffect(() => {
+    return () => stopMediaMonitoring();
+  }, [stopMediaMonitoring]);
+
+  // Webcam Snapshot Capture + Track-End Detection + Mic Volume Monitoring during Test
+  useEffect(() => {
+    if (step !== "test" || !mediaStreamRef.current || !candidateToken) return;
+
+    const stream = mediaStreamRef.current;
+    const videoTrack = stream.getVideoTracks()[0];
+    const audioTrack = stream.getAudioTracks()[0];
+
+    const handleVideoEnded = () => triggerProctoringViolation("camera_disabled");
+    const handleAudioEnded = () => triggerProctoringViolation("mic_disabled");
+
+    if (videoTrack) videoTrack.addEventListener("ended", handleVideoEnded);
+    if (audioTrack) audioTrack.addEventListener("ended", handleAudioEnded);
+
+    // Periodic webcam snapshot upload (every 30s, plus initial capture after 3s)
+    const captureAndUploadSnapshot = async () => {
+      const video = testVideoRef.current;
+      if (!video || video.readyState < 2) return;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = 480;
+      canvas.height = 360;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(
+        async (blob) => {
+          if (!blob) return;
+          const formData = new FormData();
+          formData.append("snapshot", blob, `snapshot_${Date.now()}.jpg`);
+          try {
+            await axios.post(`${serverUrl}/api/candidate/webcam-snapshot`, formData, {
+              headers: {
+                Authorization: `Bearer ${candidateToken}`,
+                "Content-Type": "multipart/form-data",
+              },
+            });
+          } catch (err) {
+            console.warn("Snapshot upload skipped:", err?.message);
+          }
+        },
+        "image/jpeg",
+        0.7
+      );
+    };
+
+    const initialSnapTimer = setTimeout(captureAndUploadSnapshot, 3000);
+    const snapInterval = setInterval(captureAndUploadSnapshot, 30000);
+
+    // Real-time Microphone Level & Sustained Noise Monitoring
+    let micInterval = null;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const audioCtx = new AudioCtx();
+      audioContextRef.current = audioCtx;
+      const source = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+      let loudStreak = 0;
+      let lastAlertTime = 0;
+
+      micInterval = setInterval(() => {
+        analyser.getByteFrequencyData(dataArray);
+        let sum = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          sum += dataArray[i];
+        }
+        const avg = Math.min(100, Math.round((sum / dataArray.length / 128) * 100));
+        setMicLevel(avg);
+
+        if (avg > 45) {
+          loudStreak += 1;
+          const now = Date.now();
+          // Sustained loud speech/noise for ~3 seconds, debounced 15s
+          if (loudStreak >= 6 && now - lastAlertTime > 15000) {
+            lastAlertTime = now;
+            loudStreak = 0;
+            setAudioAlertBanner(true);
+            setTimeout(() => setAudioAlertBanner(false), 4000);
+            axios
+              .post(
+                `${serverUrl}/api/candidate/audio-alert`,
+                { level: avg },
+                { headers: { Authorization: `Bearer ${candidateToken}` } }
+              )
+              .catch(() => {});
+          }
+        } else {
+          loudStreak = 0;
+        }
+      }, 500);
+    } catch (err) {
+      console.warn("Mic monitoring unavailable:", err?.message);
+    }
+
+    return () => {
+      clearTimeout(initialSnapTimer);
+      clearInterval(snapInterval);
+      if (micInterval) clearInterval(micInterval);
+      if (videoTrack) videoTrack.removeEventListener("ended", handleVideoEnded);
+      if (audioTrack) audioTrack.removeEventListener("ended", handleAudioEnded);
+      if (audioContextRef.current) {
+        audioContextRef.current.close().catch(() => {});
+        audioContextRef.current = null;
+      }
+    };
+  }, [step, candidateToken]);
 
   // Auto-verify if code passed in URL query parameter on first mount
   useEffect(() => {
@@ -293,8 +469,9 @@ export default function CandidatePortal() {
   const handleRunCode = async (question) => {
     const qId = question._id;
     const { code, language } = codeAnswers[qId] || {};
+    setCodeError("");
     if (!code?.trim()) {
-      alert("Please write some code before running.");
+      setCodeError("Please write some code before running.");
       return;
     }
     setIsRunning(true);
@@ -320,11 +497,11 @@ export default function CandidatePortal() {
   const handleSubmitCode = async (question) => {
     const qId = question._id;
     const { code, language } = codeAnswers[qId] || {};
+    setCodeError("");
     if (!code?.trim()) {
-      alert("Please write your solution before submitting.");
+      setCodeError("Please write your solution before submitting.");
       return;
     }
-    if (!window.confirm("Submit your solution for scoring? You can still change it later.")) return;
 
     setIsSubmitting(true);
     try {
@@ -335,15 +512,19 @@ export default function CandidatePortal() {
       );
       setSubmitResults((prev) => ({ ...prev, [qId]: res.data }));
     } catch (err) {
-      alert(err.response?.data?.message || "Submission failed. Please try again.");
+      setCodeError(err.response?.data?.message || "Submission failed. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
   // ── Finalize & Submit entire attempt ──
-  const handleFinalizeSubmit = async () => {
-    if (!window.confirm("Submit your entire assessment now? This action cannot be undone.")) return;
+  const handleFinalizeSubmit = () => {
+    setShowFinalizeConfirm(true);
+  };
+
+  const executeFinalizeSubmit = async () => {
+    setShowFinalizeConfirm(false);
     try {
       await axios.post(
         `${serverUrl}/api/candidate/finalize`,
@@ -403,7 +584,7 @@ export default function CandidatePortal() {
             <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white text-lg">
               IQ
             </div>
-            <span className="text-xl font-bold tracking-tight">InterviewIQ</span>
+            <span className="text-xl font-bold tracking-tight">AssessIQ</span>
           </div>
           <span className="text-xs uppercase tracking-widest text-slate-400 font-semibold">
             Assessment Portal
@@ -484,7 +665,7 @@ export default function CandidatePortal() {
             <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white text-lg">
               IQ
             </div>
-            <span className="text-xl font-bold tracking-tight">InterviewIQ</span>
+            <span className="text-xl font-bold tracking-tight">AssessIQ</span>
           </div>
           <div className="flex items-center gap-3">
             <span className="text-xs text-slate-400">Candidate:</span>
@@ -540,6 +721,34 @@ export default function CandidatePortal() {
               </div>
             </div>
 
+            {/* Assessment Window Timing */}
+            {(assessmentMeta.availabilityWindow?.startTime || assessmentMeta.availabilityWindow?.endTime) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-indigo-950/40 border border-indigo-800/60">
+                {assessmentMeta.availabilityWindow?.startTime && (
+                  <div className="flex items-start gap-3">
+                    <FaClock className="text-indigo-400 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <span className="text-xs text-slate-400 block">Assessment Opens</span>
+                      <span className="text-sm font-bold text-white">
+                        {new Date(assessmentMeta.availabilityWindow.startTime).toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                )}
+                {assessmentMeta.availabilityWindow?.endTime && (
+                  <div className="flex items-start gap-3">
+                    <FaClock className="text-red-400 mt-0.5 flex-shrink-0" />
+                    <div>
+                      <span className="text-xs text-slate-400 block">Assessment Closes</span>
+                      <span className="text-sm font-bold text-white">
+                        {new Date(assessmentMeta.availabilityWindow.endTime).toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Section Breakdown */}
             <div>
               <h3 className="text-sm font-semibold text-slate-200 uppercase tracking-wide mb-3">
@@ -590,6 +799,55 @@ export default function CandidatePortal() {
               </ul>
             </div>
 
+            {/* Camera & Microphone Hardware Check */}
+            <div className="p-4 rounded-xl bg-slate-900/70 border border-slate-700 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-sm font-bold text-white">
+                  <FaVideo className="text-indigo-400" />
+                  <span>Webcam &amp; Microphone Check (Required)</span>
+                </div>
+                {mediaStatus === "granted" ? (
+                  <span className="text-xs font-bold text-emerald-400 bg-emerald-950/70 border border-emerald-700 px-2.5 py-0.5 rounded-full">
+                    Connected
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={requestCameraAndMic}
+                    className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition flex items-center gap-1.5"
+                  >
+                    <FaVideo /> Enable Camera &amp; Mic
+                  </button>
+                )}
+              </div>
+
+              {mediaError && (
+                <p className="text-xs text-red-400 bg-red-950/50 border border-red-800 rounded-lg p-2.5">
+                  {mediaError}
+                </p>
+              )}
+
+              {mediaStatus === "granted" && (
+                <div className="flex items-center gap-4">
+                  <video
+                    ref={previewVideoRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className="w-32 h-24 rounded-lg bg-black object-cover border border-slate-700"
+                  />
+                  <div className="text-xs text-slate-300 space-y-1">
+                    <p className="font-semibold text-emerald-400 flex items-center gap-1.5">
+                      <FaCheckCircle /> Camera &amp; Microphone active
+                    </p>
+                    <p className="text-slate-400">
+                      Periodic webcam snapshots and microphone audio levels will be monitored throughout your assessment.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Mandatory Checkbox Agreement */}
             <div className="pt-2">
               <label className="flex items-start gap-3 cursor-pointer select-none">
@@ -600,7 +858,7 @@ export default function CandidatePortal() {
                   className="mt-1 w-4 h-4 rounded border-slate-700 bg-slate-900 text-indigo-600 focus:ring-indigo-500"
                 />
                 <span className="text-xs md:text-sm text-slate-300">
-                  I have read, understood, and agree to the assessment instructions and proctoring policy. I consent to full-screen mode and browser activity monitoring.
+                  I have read, understood, and agree to the assessment instructions and proctoring policy. I consent to full-screen mode, webcam snapshots, microphone monitoring, and browser activity monitoring.
                 </span>
               </label>
             </div>
@@ -616,7 +874,7 @@ export default function CandidatePortal() {
               </button>
               <button
                 type="button"
-                disabled={!agreedToTerms}
+                disabled={!agreedToTerms || mediaStatus !== "granted"}
                 onClick={handleStartAssessment}
                 className="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold text-sm transition shadow-lg shadow-indigo-600/30 flex items-center gap-2"
               >
@@ -890,26 +1148,55 @@ export default function CandidatePortal() {
                         </select>
                       </div>
 
-                      <textarea
-                        rows={12}
-                        placeholder="// Write your code solution here..."
-                        value={codeAnswers[currentQuestion._id]?.code || ""}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          const currentLang = codeAnswers[currentQuestion._id]?.language || "python";
-                          setCodeAnswers((prev) => ({
-                            ...prev,
-                            [currentQuestion._id]: {
-                              ...(prev[currentQuestion._id] || {}),
-                              code: val,
-                            },
-                          }));
-                          debouncedSaveCode(currentQuestion._id, val, currentLang, candidateToken);
-                        }}
-                        className="w-full bg-slate-950 border border-slate-800 rounded-xl p-4 font-mono text-xs md:text-sm text-emerald-400 focus:outline-none focus:border-indigo-500 leading-relaxed resize-y"
-                      />
+                      {/* Monaco Code Editor */}
+                      <div className="rounded-xl overflow-hidden border border-slate-700">
+                        <Editor
+                          height="340px"
+                          language={
+                            (codeAnswers[currentQuestion._id]?.language || "python") === "cpp"
+                              ? "cpp"
+                              : (codeAnswers[currentQuestion._id]?.language || "python") === "java"
+                              ? "java"
+                              : (codeAnswers[currentQuestion._id]?.language || "python") === "javascript"
+                              ? "javascript"
+                              : "python"
+                          }
+                          value={codeAnswers[currentQuestion._id]?.code || ""}
+                          onChange={(val) => {
+                            const newVal = val || "";
+                            const currentLang = codeAnswers[currentQuestion._id]?.language || "python";
+                            setCodeAnswers((prev) => ({
+                              ...prev,
+                              [currentQuestion._id]: {
+                                ...(prev[currentQuestion._id] || {}),
+                                code: newVal,
+                              },
+                            }));
+                            debouncedSaveCode(currentQuestion._id, newVal, currentLang, candidateToken);
+                          }}
+                          theme="vs-dark"
+                          options={{
+                            fontSize: 14,
+                            fontFamily: "JetBrains Mono, Fira Code, monospace",
+                            minimap: { enabled: false },
+                            automaticLayout: true,
+                            scrollBeyondLastLine: false,
+                            lineNumbers: "on",
+                            roundedSelection: true,
+                            cursorBlinking: "smooth",
+                            tabSize: 4,
+                            wordWrap: "on",
+                          }}
+                        />
+                      </div>
 
                       {/* Run Code & Submit Code Action Bar */}
+                      {codeError && (
+                        <div className="p-3 rounded-lg bg-red-950/60 border border-red-800 text-red-300 text-xs flex items-center gap-2">
+                          <FaExclamationCircle className="flex-shrink-0" />
+                          <span>{codeError}</span>
+                        </div>
+                      )}
                       <div className="flex items-center justify-between pt-2">
                         <div className="flex items-center gap-3">
                           <button
@@ -1010,6 +1297,72 @@ export default function CandidatePortal() {
             )}
           </div>
         </div>
+
+        {/* Floating Webcam & Mic Proctoring Widget */}
+        {mediaStatus === "granted" && (
+          <div className="fixed bottom-4 right-4 z-40 w-44 bg-slate-900/95 border border-slate-700 rounded-xl p-2 shadow-2xl space-y-1.5">
+            <div className="relative rounded-lg overflow-hidden bg-black h-24">
+              <video
+                ref={testVideoRef}
+                autoPlay
+                muted
+                playsInline
+                className="w-full h-full object-cover"
+              />
+              <span className="absolute top-1.5 left-1.5 flex items-center gap-1 bg-black/70 text-[10px] font-bold text-emerald-400 px-1.5 py-0.5 rounded">
+                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+                REC
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 px-1">
+              <FaMicrophone className={micLevel > 45 ? "text-amber-400 text-[10px]" : "text-emerald-400 text-[10px]"} />
+              <div className="flex-1 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-150 ${
+                    micLevel > 45 ? "bg-amber-400" : "bg-emerald-400"
+                  }`}
+                  style={{ width: `${Math.max(4, micLevel)}%` }}
+                />
+              </div>
+            </div>
+            {audioAlertBanner && (
+              <p className="text-[10px] text-amber-400 font-semibold text-center animate-pulse">
+                High audio detected
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* In-App Finalize Assessment Confirmation Modal (prevents window_blur from native confirm) */}
+        {showFinalizeConfirm && (
+          <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-6">
+            <div className="max-w-md w-full bg-slate-900 border border-slate-700 rounded-2xl p-6 shadow-2xl text-center space-y-4">
+              <div className="w-14 h-14 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto text-2xl">
+                <FaPaperPlane />
+              </div>
+              <h3 className="text-xl font-bold text-white">Submit Assessment?</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Are you sure you want to submit your entire assessment now? This action cannot be undone.
+              </p>
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowFinalizeConfirm(false)}
+                  className="flex-1 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-xl text-xs transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={executeFinalizeSubmit}
+                  className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl text-xs transition"
+                >
+                  Yes, Submit Assessment
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Proctoring Warning Modal 1 (Strike 1) */}
         {activeWarningModal === 1 && (

@@ -20,12 +20,6 @@ const invitationSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
-    candidateDetails: {
-      cgpa: { type: Number },
-      branch: { type: String },
-      gradYear: { type: Number },
-      backlogs: { type: Number, default: 0 },
-    },
     assignedSet: {
       type: String,
       enum: ["Set A", "Set B", "Set C"],

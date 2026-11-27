@@ -6,6 +6,7 @@ import Assessment from "../models/assessment.model.js";
 import AssessmentSet from "../models/assessmentSet.model.js";
 import Question from "../models/question.model.js";
 import AssessmentAttempt from "../models/assessmentAttempt.model.js";
+import { uploadProctoringSnapshot } from "../services/cloudinary.service.js";
 
 const JWT_SECRET = process.env.JWT_SECRET || "fallbackSuperSecretKey123";
 
@@ -187,6 +188,10 @@ export const verifyAccessCode = async (req, res) => {
         jobDescription: assessment.jobDescription,
         totalDurationMinutes,
         totalMarks,
+        availabilityWindow: {
+          startTime: assessment.availabilityWindow?.startTime || null,
+          endTime: assessment.availabilityWindow?.endTime || null,
+        },
         sections: assessment.sections.map((sec) => ({
           _id: sec._id,
           name: sec.name,
@@ -408,7 +413,14 @@ export const recordViolation = async (req, res) => {
     const { invitationId } = req.candidate;
     const { violationType } = req.body;
 
-    const validTypes = ["tab_switch", "fullscreen_exit", "window_blur"];
+    const validTypes = [
+      "tab_switch",
+      "fullscreen_exit",
+      "window_blur",
+      "camera_disabled",
+      "mic_disabled",
+      "audio_noise_detected",
+    ];
     if (!validTypes.includes(violationType)) {
       return res.status(400).json({
         success: false,
@@ -544,6 +556,143 @@ export const getAttemptState = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: `Failed to fetch attempt state: ${error.message}`,
+    });
+  }
+};
+
+/**
+ * Uploads a periodic webcam snapshot to Cloudinary (or local fallback) and attaches it to the attempt.
+ */
+export const uploadWebcamSnapshot = async (req, res) => {
+  try {
+    const { invitationId } = req.candidate;
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({
+        success: false,
+        message: "Snapshot image file is required.",
+      });
+    }
+
+    const attempt = await AssessmentAttempt.findOne({ invitationId });
+    if (!attempt) {
+      return res.status(404).json({
+        success: false,
+        message: "Assessment attempt not found.",
+      });
+    }
+
+    if (attempt.status !== "In Progress") {
+      return res.status(400).json({
+        success: false,
+        message: "Attempt is not in progress.",
+      });
+    }
+
+    const uploaded = await uploadProctoringSnapshot(req.file.buffer, attempt._id.toString());
+
+    attempt.webcamSnapshots.push({
+      imageUrl: uploaded.url,
+      publicId: uploaded.publicId,
+      provider: uploaded.provider,
+      capturedAt: new Date(),
+    });
+    await attempt.save();
+
+    return res.status(200).json({
+      success: true,
+      snapshot: {
+        imageUrl: uploaded.url,
+        provider: uploaded.provider,
+        capturedAt: new Date(),
+      },
+      totalSnapshots: attempt.webcamSnapshots.length,
+    });
+  } catch (error) {
+    console.error("uploadWebcamSnapshot error:", error);
+    return res.status(500).json({
+      success: false,
+      message: `Failed to upload webcam snapshot: ${error.message}`,
+    });
+  }
+};
+
+/**
+ * Logs a sustained high-volume microphone audio alert on the attempt for company review.
+ */
+export const recordAudioAlert = async (req, res) => {
+  try {
+    const { invitationId } = req.candidate;
+    const { level } = req.body;
+
+    const attempt = await AssessmentAttempt.findOne({ invitationId });
+    if (!attempt || attempt.status !== "In Progress") {
+      return res.status(400).json({
+        success: false,
+        message: "Active assessment attempt not found.",
+      });
+    }
+
+    attempt.audioAlerts.push({
+      level: Number(level) || 0,
+      detectedAt: new Date(),
+    });
+    await attempt.save();
+
+    return res.status(200).json({
+      success: true,
+      totalAudioAlerts: attempt.audioAlerts.length,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: `Failed to record audio alert: ${error.message}`,
+    });
+  }
+};
+
+/**
+ * Retrieves webcam snapshots, audio alerts, and violation logs for a candidate attempt (Company view).
+ */
+export const getAttemptProctoring = async (req, res) => {
+  try {
+    const { id: assessmentId, attemptId } = req.params;
+
+    const assessment = await Assessment.findOne({
+      _id: assessmentId,
+      companyId: req.companyId,
+    });
+    if (!assessment) {
+      return res.status(404).json({
+        success: false,
+        message: "Assessment not found or access denied.",
+      });
+    }
+
+    const attempt = await AssessmentAttempt.findOne({
+      _id: attemptId,
+      assessmentId: assessment._id,
+    }).lean();
+
+    if (!attempt) {
+      return res.status(404).json({
+        success: false,
+        message: "Attempt not found.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      candidateEmail: attempt.candidateEmail,
+      status: attempt.status,
+      proctoringViolationCount: attempt.proctoringViolationCount || 0,
+      violationLogs: attempt.violationLogs || [],
+      webcamSnapshots: attempt.webcamSnapshots || [],
+      audioAlerts: attempt.audioAlerts || [],
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: `Failed to load proctoring logs: ${error.message}`,
     });
   }
 };

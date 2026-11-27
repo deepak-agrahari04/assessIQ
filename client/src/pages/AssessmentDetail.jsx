@@ -13,7 +13,6 @@ import {
   FaListUl,
   FaCheckCircle,
   FaClock,
-  FaGraduationCap,
   FaUsers,
   FaUserPlus,
   FaFileUpload,
@@ -24,6 +23,7 @@ import {
   FaFilter,
   FaDownload,
   FaAward,
+  FaCalendarCheck,
 } from "react-icons/fa";
 
 function AssessmentDetail() {
@@ -41,8 +41,6 @@ function AssessmentDetail() {
 
   // Shortlist State (Phase 8)
   const [shortlistConfig, setShortlistConfig] = useState({
-    minCgpa: 6.0,
-    maxBacklogs: 0,
     minTotalScorePercentage: 60,
     minSectionalPercentage: 40,
     topNCapacity: "",
@@ -50,6 +48,20 @@ function AssessmentDetail() {
   const [shortlistLoading, setShortlistLoading] = useState(false);
   const [shortlistData, setShortlistData] = useState(null);
   const [downloadingCsv, setDownloadingCsv] = useState(false);
+  const [proctoringModalData, setProctoringModalData] = useState(null);
+  const [proctoringLoading, setProctoringLoading] = useState(false);
+
+  // Reschedule State
+  const toLocalDateTimeInput = (isoStr) => {
+    if (!isoStr) return "";
+    const d = new Date(isoStr);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const [rescheduleStart, setRescheduleStart] = useState("");
+  const [rescheduleEnd, setRescheduleEnd] = useState("");
+  const [rescheduling, setRescheduling] = useState(false);
+  const [rescheduleMsg, setRescheduleMsg] = useState({ type: "", text: "" });
 
   // Invitation Form State
   const [inviteEmails, setInviteEmails] = useState("");
@@ -127,6 +139,37 @@ function AssessmentDetail() {
       alert(err.response?.data?.message || "Failed to update status.");
     } finally {
       setUpdatingStatus(false);
+    }
+  };
+
+  const handleReschedule = async (e) => {
+    e.preventDefault();
+    setRescheduleMsg({ type: "", text: "" });
+
+    if (!rescheduleStart || !rescheduleEnd) {
+      setRescheduleMsg({ type: "error", text: "Please select both start and end date-times." });
+      return;
+    }
+    if (new Date(rescheduleEnd) <= new Date(rescheduleStart)) {
+      setRescheduleMsg({ type: "error", text: "End date must be after start date." });
+      return;
+    }
+
+    setRescheduling(true);
+    try {
+      const res = await axios.patch(
+        `${serverUrl}/api/assessment/${id}/reschedule`,
+        { start: new Date(rescheduleStart).toISOString(), end: new Date(rescheduleEnd).toISOString() },
+        { withCredentials: true }
+      );
+      if (res.data?.success) {
+        setAssessment(res.data.assessment);
+        setRescheduleMsg({ type: "success", text: "Assessment successfully rescheduled!" });
+      }
+    } catch (err) {
+      setRescheduleMsg({ type: "error", text: err.response?.data?.message || "Failed to reschedule." });
+    } finally {
+      setRescheduling(false);
     }
   };
 
@@ -244,8 +287,6 @@ function AssessmentDetail() {
     setShortlistLoading(true);
     try {
       const payload = {
-        minCgpa: Number(shortlistConfig.minCgpa) || 0,
-        maxBacklogs: Number(shortlistConfig.maxBacklogs) || 0,
         minTotalScorePercentage: Number(shortlistConfig.minTotalScorePercentage) || 0,
         minSectionalPercentage: Number(shortlistConfig.minSectionalPercentage) || 0,
         topNCapacity: shortlistConfig.topNCapacity ? Number(shortlistConfig.topNCapacity) : undefined,
@@ -283,6 +324,23 @@ function AssessmentDetail() {
       alert("Failed to download CSV export.");
     } finally {
       setDownloadingCsv(false);
+    }
+  };
+
+  const handleViewProctoring = async (attemptId) => {
+    if (!attemptId) return;
+    setProctoringLoading(true);
+    try {
+      const res = await axios.get(`${serverUrl}/api/assessment/${id}/attempts/${attemptId}/proctoring`, {
+        withCredentials: true,
+      });
+      if (res.data?.success) {
+        setProctoringModalData(res.data);
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || "Failed to load proctoring logs.");
+    } finally {
+      setProctoringLoading(false);
     }
   };
 
@@ -447,37 +505,6 @@ function AssessmentDetail() {
         {/* TAB 1: Overview & Sections */}
         {activeTab === "overview" && (
           <div className="space-y-6">
-            {/* Academic Eligibility Card */}
-            <div className="bg-white border border-gray-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-4">
-              <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                <FaGraduationCap size={16} className="text-gray-700" />
-                <span>Configured Academic Eligibility Criteria</span>
-              </h2>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                <div>
-                  <p className="text-gray-400 font-medium">Minimum CGPA</p>
-                  <p className="font-bold text-gray-800 mt-0.5">{assessment.eligibility?.minCgpa ?? "N/A"}</p>
-                </div>
-                <div>
-                  <p className="text-gray-400 font-medium">Max Active Backlogs</p>
-                  <p className="font-bold text-gray-800 mt-0.5">{assessment.eligibility?.maxBacklogs ?? 0}</p>
-                </div>
-                <div>
-                  <p className="text-gray-400 font-medium">Graduation Years</p>
-                  <p className="font-bold text-gray-800 mt-0.5">
-                    {assessment.eligibility?.graduationYears?.join(", ") || "All"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-gray-400 font-medium">Eligible Branches</p>
-                  <p className="font-bold text-gray-800 mt-0.5">
-                    {assessment.eligibility?.branches?.join(", ") || "All"}
-                  </p>
-                </div>
-              </div>
-            </div>
-
             {/* Sections & Questions */}
             <div className="space-y-4">
               <h2 className="text-lg font-bold text-gray-900">Configured Sections</h2>
@@ -529,6 +556,88 @@ function AssessmentDetail() {
                 );
               })}
             </div>
+
+            {/* Reschedule Card — only for non-draft assessments */}
+            {assessment.status !== "Draft" && (
+              <div className="bg-white border border-gray-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
+                <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                  <FaCalendarAlt size={15} className="text-gray-700" />
+                  <span>Reschedule Assessment Window</span>
+                </h2>
+                <p className="text-xs text-gray-500">
+                  Change the start and end date-times of this published assessment. Questions, pricing, and invitations are not affected.
+                </p>
+
+                {/* Current window display */}
+                <div className="grid grid-cols-2 gap-4 text-xs p-4 bg-gray-50 rounded-xl border border-gray-100">
+                  <div>
+                    <p className="text-gray-400 font-medium mb-0.5">Current Start</p>
+                    <p className="font-bold text-gray-800">
+                      {assessment.availabilityWindow?.startTime
+                        ? new Date(assessment.availabilityWindow.startTime).toLocaleString()
+                        : "Not set"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400 font-medium mb-0.5">Current End</p>
+                    <p className="font-bold text-gray-800">
+                      {assessment.availabilityWindow?.endTime
+                        ? new Date(assessment.availabilityWindow.endTime).toLocaleString()
+                        : "Not set"}
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleReschedule} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        New Start Date &amp; Time
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={rescheduleStart}
+                        onChange={(e) => setRescheduleStart(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-black"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        New End Date &amp; Time
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={rescheduleEnd}
+                        onChange={(e) => setRescheduleEnd(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-black"
+                      />
+                    </div>
+                  </div>
+
+                  {rescheduleMsg.text && (
+                    <div
+                      className={`p-3 rounded-xl text-xs font-medium border flex items-center gap-2 ${
+                        rescheduleMsg.type === "success"
+                          ? "bg-green-50 border-green-200 text-green-700"
+                          : "bg-red-50 border-red-200 text-red-700"
+                      }`}
+                    >
+                      {rescheduleMsg.type === "success" ? <FaCheckCircle /> : null}
+                      {rescheduleMsg.text}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={rescheduling}
+                    className="px-5 py-2.5 bg-black hover:bg-gray-800 disabled:opacity-50 text-white text-xs font-semibold rounded-xl transition flex items-center gap-2 cursor-pointer"
+                  >
+                    <FaCalendarAlt size={12} />
+                    {rescheduling ? "Rescheduling..." : "Save New Schedule"}
+                  </button>
+                </form>
+              </div>
+            )}
           </div>
         )}
 
@@ -732,6 +841,88 @@ function AssessmentDetail() {
                 </div>
               )}
             </div>
+
+            {/* Reschedule Card — only for non-draft assessments */}
+            {assessment.status !== "Draft" && (
+              <div className="bg-white border border-gray-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
+                <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                  <FaCalendarAlt size={15} className="text-gray-700" />
+                  <span>Reschedule Assessment Window</span>
+                </h2>
+                <p className="text-xs text-gray-500">
+                  Change the start and end date-times of this published assessment. Questions, pricing, and invitations are not affected.
+                </p>
+
+                {/* Current window display */}
+                <div className="grid grid-cols-2 gap-4 text-xs p-4 bg-gray-50 rounded-xl border border-gray-100">
+                  <div>
+                    <p className="text-gray-400 font-medium mb-0.5">Current Start</p>
+                    <p className="font-bold text-gray-800">
+                      {assessment.availabilityWindow?.startTime
+                        ? new Date(assessment.availabilityWindow.startTime).toLocaleString()
+                        : "Not set"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-gray-400 font-medium mb-0.5">Current End</p>
+                    <p className="font-bold text-gray-800">
+                      {assessment.availabilityWindow?.endTime
+                        ? new Date(assessment.availabilityWindow.endTime).toLocaleString()
+                        : "Not set"}
+                    </p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleReschedule} className="space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        New Start Date &amp; Time
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={rescheduleStart}
+                        onChange={(e) => setRescheduleStart(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-black"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-700 mb-1">
+                        New End Date &amp; Time
+                      </label>
+                      <input
+                        type="datetime-local"
+                        value={rescheduleEnd}
+                        onChange={(e) => setRescheduleEnd(e.target.value)}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-black"
+                      />
+                    </div>
+                  </div>
+
+                  {rescheduleMsg.text && (
+                    <div
+                      className={`p-3 rounded-xl text-xs font-medium border flex items-center gap-2 ${
+                        rescheduleMsg.type === "success"
+                          ? "bg-green-50 border-green-200 text-green-700"
+                          : "bg-red-50 border-red-200 text-red-700"
+                      }`}
+                    >
+                      {rescheduleMsg.type === "success" ? <FaCheckCircle /> : null}
+                      {rescheduleMsg.text}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={rescheduling}
+                    className="px-5 py-2.5 bg-black hover:bg-gray-800 disabled:opacity-50 text-white text-xs font-semibold rounded-xl transition flex items-center gap-2 cursor-pointer"
+                  >
+                    <FaCalendarAlt size={12} />
+                    {rescheduling ? "Rescheduling..." : "Save New Schedule"}
+                  </button>
+                </form>
+              </div>
+            )}
           </div>
         )}
         {/* TAB 3: Shortlisting Pipeline & RFC-Sanitized CSV Export */}
@@ -746,36 +937,12 @@ function AssessmentDetail() {
                     <span>Multi-Stage Recruitment Shortlisting Pipeline</span>
                   </h2>
                   <p className="text-xs text-gray-500 mt-1">
-                    Configure eligibility filters, overall cutoffs, and sectional thresholds. Re-run anytime without altering raw submissions.
+                    Configure overall cutoffs, sectional thresholds, and capacity limits. Re-run anytime without altering raw submissions.
                   </p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Min CGPA</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="10"
-                    value={shortlistConfig.minCgpa}
-                    onChange={(e) => setShortlistConfig((prev) => ({ ...prev, minCgpa: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-black font-semibold"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-gray-700 mb-1">Max Active Backlogs</label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={shortlistConfig.maxBacklogs}
-                    onChange={(e) => setShortlistConfig((prev) => ({ ...prev, maxBacklogs: e.target.value }))}
-                    className="w-full border border-gray-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-black font-semibold"
-                  />
-                </div>
-
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">Min Overall Score (%)</label>
                   <input
@@ -851,7 +1018,7 @@ function AssessmentDetail() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-center">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
                   <div className="p-3 bg-gray-50 rounded-xl border border-gray-200">
                     <span className="text-xs text-gray-400 block font-medium">1. Total Invited</span>
                     <span className="text-lg font-bold text-gray-800 mt-1 block">
@@ -864,26 +1031,20 @@ function AssessmentDetail() {
                       {shortlistData.waterfall?.validCompleted ?? 0}
                     </span>
                   </div>
-                  <div className="p-3 bg-indigo-50/50 rounded-xl border border-indigo-100">
-                    <span className="text-xs text-indigo-500 block font-medium">3. Academic Passed</span>
-                    <span className="text-lg font-bold text-indigo-900 mt-1 block">
-                      {shortlistData.waterfall?.passedEligibility ?? 0}
-                    </span>
-                  </div>
                   <div className="p-3 bg-purple-50/50 rounded-xl border border-purple-100">
-                    <span className="text-xs text-purple-500 block font-medium">4. Overall Cutoff</span>
+                    <span className="text-xs text-purple-500 block font-medium">3. Overall Cutoff</span>
                     <span className="text-lg font-bold text-purple-900 mt-1 block">
                       {shortlistData.waterfall?.passedOverallCutoff ?? 0}
                     </span>
                   </div>
                   <div className="p-3 bg-amber-50/50 rounded-xl border border-amber-100">
-                    <span className="text-xs text-amber-500 block font-medium">5. Sectional Passed</span>
+                    <span className="text-xs text-amber-500 block font-medium">4. Sectional Passed</span>
                     <span className="text-lg font-bold text-amber-900 mt-1 block">
                       {shortlistData.waterfall?.passedSectionalCutoffs ?? 0}
                     </span>
                   </div>
                   <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200">
-                    <span className="text-xs text-emerald-700 block font-bold">6. FINAL SHORTLIST</span>
+                    <span className="text-xs text-emerald-700 block font-bold">5. FINAL SHORTLIST</span>
                     <span className="text-lg font-extrabold text-emerald-700 mt-1 block">
                       {shortlistData.waterfall?.finalShortlisted ?? 0}
                     </span>
@@ -900,11 +1061,11 @@ function AssessmentDetail() {
                       <tr className="border-b border-gray-200 text-gray-400 font-semibold uppercase tracking-wider">
                         <th className="py-2.5 px-3">Rank</th>
                         <th className="py-2.5 px-3">Candidate</th>
-                        <th className="py-2.5 px-3">Academic Info</th>
                         <th className="py-2.5 px-3">Score & %</th>
                         <th className="py-2.5 px-3">Time</th>
                         <th className="py-2.5 px-3">Status</th>
                         <th className="py-2.5 px-3">Notes</th>
+                        <th className="py-2.5 px-3">Proctoring</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 font-medium text-gray-700">
@@ -916,10 +1077,6 @@ function AssessmentDetail() {
                           <td className="py-3 px-3">
                             <span className="font-bold text-gray-900 block">{cand.candidateName}</span>
                             <span className="text-gray-400 text-xs block">{cand.candidateEmail}</span>
-                          </td>
-                          <td className="py-3 px-3 text-gray-600">
-                            <span>CGPA: {cand.cgpa} | Backlogs: {cand.backlogs}</span>
-                            <span className="text-gray-400 block">{cand.branch} ({cand.gradYear})</span>
                           </td>
                           <td className="py-3 px-3">
                             <span className="font-bold text-gray-900">{cand.totalScore} pts</span>
@@ -944,6 +1101,20 @@ function AssessmentDetail() {
                           <td className="py-3 px-3 text-gray-400 text-xs italic">
                             {cand.exclusionReason || "Selected"}
                           </td>
+                          <td className="py-3 px-3">
+                            {cand.attemptId ? (
+                              <button
+                                type="button"
+                                disabled={proctoringLoading}
+                                onClick={() => handleViewProctoring(cand.attemptId)}
+                                className="px-2.5 py-1 rounded-lg bg-gray-900 hover:bg-black text-white text-[11px] font-semibold transition cursor-pointer"
+                              >
+                                View Logs
+                              </button>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -954,6 +1125,91 @@ function AssessmentDetail() {
           </div>
         )}
       </main>
+
+      {/* Proctoring Snapshots & Audio Alerts Modal */}
+      {proctoringModalData && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-gray-900">
+                  Proctoring Evidence — {proctoringModalData.candidateEmail}
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Status: {proctoringModalData.status} • Strikes: {proctoringModalData.proctoringViolationCount}/3
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setProctoringModalData(null)}
+                className="px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-semibold text-gray-700 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
+                Webcam Snapshots ({proctoringModalData.webcamSnapshots?.length || 0})
+              </h4>
+              {proctoringModalData.webcamSnapshots?.length > 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {proctoringModalData.webcamSnapshots.map((snap, idx) => (
+                    <div key={idx} className="border border-gray-200 rounded-xl overflow-hidden bg-gray-50">
+                      <img
+                        src={snap.imageUrl}
+                        alt={`Snapshot ${idx + 1}`}
+                        className="w-full h-32 object-cover"
+                      />
+                      <p className="text-[11px] text-gray-500 px-2 py-1">
+                        {new Date(snap.capturedAt).toLocaleTimeString()}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-gray-400 italic">No webcam snapshots captured.</p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
+                  Audio Noise Alerts ({proctoringModalData.audioAlerts?.length || 0})
+                </h4>
+                {proctoringModalData.audioAlerts?.length > 0 ? (
+                  <ul className="space-y-1.5 text-xs">
+                    {proctoringModalData.audioAlerts.map((a, i) => (
+                      <li key={i} className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
+                        Level {a.level}% at {new Date(a.detectedAt).toLocaleTimeString()}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-gray-400 italic">No sustained audio alerts.</p>
+                )}
+              </div>
+
+              <div>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">
+                  Violation Logs ({proctoringModalData.violationLogs?.length || 0})
+                </h4>
+                {proctoringModalData.violationLogs?.length > 0 ? (
+                  <ul className="space-y-1.5 text-xs">
+                    {proctoringModalData.violationLogs.map((v, i) => (
+                      <li key={i} className="p-2 rounded-lg bg-red-50 border border-red-200 text-red-800">
+                        <strong>{v.type}</strong> (Strike {v.count}) — {new Date(v.timestamp).toLocaleTimeString()}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-xs text-gray-400 italic">No proctoring violations recorded.</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

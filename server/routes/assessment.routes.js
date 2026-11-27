@@ -8,6 +8,7 @@ import {
   getAssessmentById,
   updateStatus,
   deleteAssessment,
+  rescheduleAssessment,
 } from "../controllers/assessment.controller.js";
 import {
   configureSets,
@@ -22,6 +23,7 @@ import {
   exportShortlistCSV,
   getShortlistHistory,
 } from "../controllers/shortlist.controller.js";
+import { getAttemptProctoring } from "../controllers/candidate.controller.js";
 
 // Memory storage for CSV file uploads
 const upload = multer({
@@ -41,6 +43,7 @@ assessmentRouter.post("/:id/publish", publishAssessment);
 assessmentRouter.get("/", getAssessments);
 assessmentRouter.get("/:id", getAssessmentById);
 assessmentRouter.patch("/:id/status", updateStatus);
+assessmentRouter.patch("/:id/reschedule", rescheduleAssessment);
 assessmentRouter.delete("/:id", deleteAssessment);
 
 // Assessment Sets (Set A, Set B, Set C)
@@ -57,5 +60,6 @@ assessmentRouter.patch("/:id/invitations/:invitationId/revoke", revokeInvitation
 assessmentRouter.post("/:id/shortlist", runShortlist);
 assessmentRouter.get("/:id/shortlist/export", exportShortlistCSV);
 assessmentRouter.get("/:id/shortlist/history", getShortlistHistory);
+assessmentRouter.get("/:id/attempts/:attemptId/proctoring", getAttemptProctoring);
 
 export default assessmentRouter;

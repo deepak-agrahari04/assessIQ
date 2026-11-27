@@ -51,12 +51,6 @@ const assessmentSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
-    eligibility: {
-      minCgpa: { type: Number, default: 0 },
-      maxBacklogs: { type: Number, default: 0 },
-      graduationYears: [{ type: Number }],
-      branches: [{ type: String }],
-    },
     availabilityWindow: {
       startTime: { type: Date },
       endTime: { type: Date },

@@ -9,7 +9,7 @@ import { sendInvitationEmail } from "../services/email.service.js";
 
 /**
  * Helper to parse a CSV text buffer into candidate rows.
- * Supports headers: Email, Name, CGPA, Branch, GradYear, Backlogs, Set.
+ * Supports headers: Email, Name, Set.
  */
 export const parseCandidateCSV = (csvContent) => {
   const lines = csvContent.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -31,10 +31,6 @@ export const parseCandidateCSV = (csvContent) => {
       candidates.push({
         email: email.toLowerCase(),
         name: row.name || row.candidatename || "",
-        cgpa: row.cgpa ? parseFloat(row.cgpa) : undefined,
-        branch: row.branch || row.department || "",
-        gradYear: row.gradyear || row.graduationyear ? parseInt(row.gradyear || row.graduationyear, 10) : undefined,
-        backlogs: row.backlogs || row.activebacklogs ? parseInt(row.backlogs || row.activebacklogs, 10) : 0,
         assignedSet: row.set || row.assignedset || undefined,
       });
     }
@@ -264,12 +260,6 @@ export const inviteCandidates = async (req, res) => {
         assessmentId: assessment._id,
         candidateEmail: email,
         candidateName: c.name || "",
-        candidateDetails: {
-          cgpa: c.cgpa,
-          branch: c.branch,
-          gradYear: c.gradYear,
-          backlogs: c.backlogs || 0,
-        },
         assignedSet,
         accessCodeHash,
         status: "Invited",

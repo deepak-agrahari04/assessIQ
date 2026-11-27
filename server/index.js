@@ -1,5 +1,6 @@
 import express from 'express';
 import dotenv from 'dotenv';
+import path from 'path';
 import connectDb from './config/connectDb.js';
 import cookieParser from 'cookie-parser';
 dotenv.config();
@@ -24,6 +25,7 @@ app.use(express.json({
   }
 }));
 app.use(cookieParser());
+app.use('/uploads', express.static(path.resolve(process.cwd(), 'uploads')));
 
 // Application API routes
 app.use('/api/auth', authRouter);

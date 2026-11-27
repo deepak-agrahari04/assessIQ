@@ -60,10 +60,10 @@ function Home() {
                 <FaPlusCircle size={22} />
               </div>
               <h2 className="text-xl font-bold text-gray-900 mb-2">
-                Create Interview
+                Manage Assessment
               </h2>
               <p className="text-gray-600 text-sm leading-relaxed mb-6">
-                Create and manage company assessments. Configure eligibility rules, custom sections, MCQ questions, and multi-language coding problems.
+                Create and manage company assessments. Configure custom sections, MCQ questions, and multi-language coding problems.
               </p>
             </div>
             <div className="flex items-center gap-2 text-sm font-semibold text-black group-hover:gap-3 transition">
@@ -82,7 +82,7 @@ function Home() {
                 <FaHistory size={20} />
               </div>
               <h2 className="text-xl font-bold text-gray-900 mb-2">
-                Interview History
+                 Interview History 
               </h2>
               <p className="text-gray-600 text-sm leading-relaxed mb-6">
                 View previous assessments and their results. Track candidate completion, monitor proctoring violations, and export shortlisted candidate CSVs.

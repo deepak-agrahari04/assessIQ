@@ -14,7 +14,6 @@ export const saveDraft = async (req, res) => {
       title,
       jobRole,
       jobDescription,
-      eligibility,
       availabilityWindow,
       sections,
       questions,
@@ -61,7 +60,6 @@ export const saveDraft = async (req, res) => {
       assessment.title = title.trim();
       assessment.jobRole = jobRole.trim();
       assessment.jobDescription = jobDescription || "";
-      if (eligibility) assessment.eligibility = eligibility;
       if (availabilityWindow) assessment.availabilityWindow = availabilityWindow;
       if (sections) assessment.sections = sections;
 
@@ -73,12 +71,6 @@ export const saveDraft = async (req, res) => {
         title: title.trim(),
         jobRole: jobRole.trim(),
         jobDescription: jobDescription || "",
-        eligibility: eligibility || {
-          minCgpa: 0,
-          maxBacklogs: 0,
-          graduationYears: [],
-          branches: [],
-        },
         availabilityWindow: availabilityWindow || {},
         sections: sections || [],
         status: "Draft",
@@ -358,6 +350,77 @@ export const updateStatus = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: `Failed to update status: ${error.message}`,
+    });
+  }
+};
+
+/**
+ * Reschedules the availability window (start/end dates) of a Published assessment.
+ * Questions, pricing, and all other fields remain locked — only dates can change.
+ */
+export const rescheduleAssessment = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { start, end } = req.body;
+
+    if (!start || !end) {
+      return res.status(400).json({
+        success: false,
+        message: "Both 'start' and 'end' date-times are required for rescheduling.",
+      });
+    }
+
+    const startDate = new Date(start);
+    const endDate = new Date(end);
+
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid date format. Please provide valid ISO date-time strings.",
+      });
+    }
+
+    if (endDate <= startDate) {
+      return res.status(400).json({
+        success: false,
+        message: "End date-time must be after start date-time.",
+      });
+    }
+
+    const assessment = await Assessment.findOne({
+      _id: id,
+      companyId: req.companyId,
+    });
+
+    if (!assessment) {
+      return res.status(404).json({
+        success: false,
+        message: "Assessment not found or access denied.",
+      });
+    }
+
+    // Only Published / Active / Closed assessments can be rescheduled
+    if (assessment.status === "Draft") {
+      return res.status(400).json({
+        success: false,
+        message: "Draft assessments cannot be rescheduled. Use the editor to update dates.",
+      });
+    }
+
+    // Update only the availability window — using schema field names startTime / endTime
+    assessment.availabilityWindow = { startTime: startDate, endTime: endDate };
+    await assessment.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `Assessment rescheduled. New window: ${startDate.toISOString()} → ${endDate.toISOString()}`,
+      assessment,
+    });
+  } catch (error) {
+    console.error("rescheduleAssessment error:", error);
+    return res.status(500).json({
+      success: false,
+      message: `Failed to reschedule assessment: ${error.message}`,
     });
   }
 };

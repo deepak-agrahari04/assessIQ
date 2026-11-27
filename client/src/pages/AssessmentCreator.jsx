@@ -34,15 +34,11 @@ function AssessmentCreator() {
   const [successMsg, setSuccessMsg] = useState("");
   const [currentAssessmentId, setCurrentAssessmentId] = useState(id || null);
 
-  // Step 1: Basic Information & Eligibility
+  // Step 1: Basic Information
   const [title, setTitle] = useState("");
   const [companyName, setCompanyName] = useState(userData?.name || "");
   const [jobRole, setJobRole] = useState("");
   const [jobDescription, setJobDescription] = useState("");
-  const [minCgpa, setMinCgpa] = useState(6.0);
-  const [maxBacklogs, setMaxBacklogs] = useState(0);
-  const [selectedGradYears, setSelectedGradYears] = useState([2025, 2026]);
-  const [selectedBranches, setSelectedBranches] = useState(["CSE", "IT", "ECE"]);
   const [startTime, setStartTime] = useState("");
   const [endTime, setEndTime] = useState("");
 
@@ -68,9 +64,6 @@ function AssessmentCreator() {
   const [questions, setQuestions] = useState([]);
   const [activeSectionIndex, setActiveSectionIndex] = useState(0);
 
-  const availableBranches = ["CSE", "IT", "ECE", "EEE", "MECH", "CIVIL", "AIDS", "CSBS"];
-  const availableGradYears = [2024, 2025, 2026, 2027];
-
   const walletBalance = userData?.walletBalance ?? userData?.credits ?? 0;
 
   // Load existing draft if editing
@@ -88,12 +81,6 @@ function AssessmentCreator() {
             setTitle(a.title || "");
             setJobRole(a.jobRole || "");
             setJobDescription(a.jobDescription || "");
-            if (a.eligibility) {
-              setMinCgpa(a.eligibility.minCgpa ?? 6.0);
-              setMaxBacklogs(a.eligibility.maxBacklogs ?? 0);
-              setSelectedGradYears(a.eligibility.graduationYears || [2025, 2026]);
-              setSelectedBranches(a.eligibility.branches || ["CSE", "IT"]);
-            }
             if (a.availabilityWindow) {
               if (a.availabilityWindow.startTime) {
                 setStartTime(new Date(a.availabilityWindow.startTime).toISOString().slice(0, 16));
@@ -230,12 +217,6 @@ function AssessmentCreator() {
         title,
         jobRole,
         jobDescription,
-        eligibility: {
-          minCgpa: Number(minCgpa),
-          maxBacklogs: Number(maxBacklogs),
-          graduationYears: selectedGradYears,
-          branches: selectedBranches,
-        },
         availabilityWindow: {
           startTime: startTime ? new Date(startTime) : undefined,
           endTime: endTime ? new Date(endTime) : undefined,
@@ -363,7 +344,7 @@ function AssessmentCreator() {
               >
                 1
               </div>
-              <span className="text-xs sm:text-sm">Basic Info & Eligibility</span>
+              <span className="text-xs sm:text-sm">Basic Information</span>
             </div>
 
             <div className="h-0.5 w-12 bg-gray-200"></div>
@@ -418,13 +399,13 @@ function AssessmentCreator() {
           </div>
         )}
 
-        {/* STEP 1: Basic Information & Eligibility */}
+        {/* STEP 1: Basic Information */}
         {step === 1 && (
           <div className="bg-white border border-gray-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
             <div>
-              <h2 className="text-xl font-bold text-gray-900">Step 1: Basic Information & Eligibility</h2>
+              <h2 className="text-xl font-bold text-gray-900">Step 1: Basic Information</h2>
               <p className="text-xs text-gray-500 mt-1">
-                Configure job details, test windows, and candidate eligibility criteria.
+                Configure job details and assessment availability windows.
               </p>
             </div>
 
@@ -467,103 +448,6 @@ function AssessmentCreator() {
                 onChange={(e) => setJobDescription(e.target.value)}
                 className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black"
               />
-            </div>
-
-            <div className="border-t border-gray-100 pt-6">
-              <h3 className="text-sm font-bold text-gray-900 mb-3">Academic Eligibility Criteria</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Minimum CGPA (Scale 0 - 10)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="0"
-                    max="10"
-                    value={minCgpa}
-                    onChange={(e) => setMinCgpa(e.target.value)}
-                    className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Maximum Allowed Active Backlogs
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={maxBacklogs}
-                    onChange={(e) => setMaxBacklogs(e.target.value)}
-                    className="w-full px-3.5 py-2.5 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-black"
-                  />
-                </div>
-              </div>
-
-              {/* Graduation Years */}
-              <div className="mb-4">
-                <label className="block text-xs font-semibold text-gray-700 mb-2">
-                  Eligible Graduation Years
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {availableGradYears.map((yr) => {
-                    const isChecked = selectedGradYears.includes(yr);
-                    return (
-                      <button
-                        key={yr}
-                        type="button"
-                        onClick={() => {
-                          if (isChecked) {
-                            setSelectedGradYears(selectedGradYears.filter((y) => y !== yr));
-                          } else {
-                            setSelectedGradYears([...selectedGradYears, yr]);
-                          }
-                        }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                          isChecked
-                            ? "bg-black text-white border-black"
-                            : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
-                        }`}
-                      >
-                        {yr}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Eligible Branches */}
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-2">
-                  Eligible Branches / Disciplines
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {availableBranches.map((b) => {
-                    const isChecked = selectedBranches.includes(b);
-                    return (
-                      <button
-                        key={b}
-                        type="button"
-                        onClick={() => {
-                          if (isChecked) {
-                            setSelectedBranches(selectedBranches.filter((br) => br !== b));
-                          } else {
-                            setSelectedBranches([...selectedBranches, b]);
-                          }
-                        }}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-                          isChecked
-                            ? "bg-black text-white border-black"
-                            : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
-                        }`}
-                      >
-                        {b}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </div>
 
             {/* Availability Window */}

@@ -91,7 +91,14 @@ const assessmentAttemptSchema = new mongoose.Schema(
       {
         type: {
           type: String,
-          enum: ["tab_switch", "fullscreen_exit", "window_blur"],
+          enum: [
+            "tab_switch",
+            "fullscreen_exit",
+            "window_blur",
+            "camera_disabled",
+            "mic_disabled",
+            "audio_noise_detected",
+          ],
           required: true,
         },
         timestamp: {
@@ -112,6 +119,20 @@ const assessmentAttemptSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    webcamSnapshots: [
+      {
+        imageUrl: { type: String, required: true },
+        publicId: { type: String, default: "" },
+        provider: { type: String, default: "cloudinary" },
+        capturedAt: { type: Date, default: Date.now },
+      },
+    ],
+    audioAlerts: [
+      {
+        level: { type: Number, default: 0 },
+        detectedAt: { type: Date, default: Date.now },
+      },
+    ],
     scoreSummary: {
       sectionScores: [
         {

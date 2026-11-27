@@ -9,8 +9,8 @@ function Footer() {
           <div className="bg-black text-white p-1 rounded-md">
             <FaBuilding size={12} />
           </div>
-          <span className="font-semibold text-gray-700">InterviewIQ</span>
-          <span>© 2026 InterviewIQ. All rights reserved.</span>
+          <span className="font-semibold text-gray-700">AssessIQ</span>
+          <span>© 2026 AssessIQ. All rights reserved.</span>
         </div>
 
         <div className="flex items-center gap-6">

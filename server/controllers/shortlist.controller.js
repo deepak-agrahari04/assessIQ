@@ -32,10 +32,6 @@ export const runShortlist = async (req, res) => {
   try {
     const { id: assessmentId } = req.params;
     const {
-      minCgpa = 6.0,
-      maxBacklogs = 0,
-      graduationYears = [],
-      branches = [],
       minTotalScorePercentage = 60,
       topNCapacity,
       minSectionalPercentage = 40,
@@ -76,10 +72,6 @@ export const runShortlist = async (req, res) => {
         attemptId: att._id,
         candidateName: inv.candidateName || att.candidateEmail.split("@")[0],
         candidateEmail: att.candidateEmail,
-        cgpa: inv.candidateDetails?.cgpa || 0,
-        backlogs: inv.candidateDetails?.backlogs || 0,
-        branch: inv.candidateDetails?.branch || "Unknown",
-        gradYear: inv.candidateDetails?.gradYear || 0,
         sectionScores: att.scoreSummary?.sectionScores || [],
         totalScore: att.scoreSummary?.totalScore || 0,
         percentage: att.scoreSummary?.percentage || 0,
@@ -90,14 +82,12 @@ export const runShortlist = async (req, res) => {
       if (att.status === "Failed") {
         disqualifiedOrIncomplete.push({
           ...baseInfo,
-          eligibilityStatus: "Ineligible",
           shortlistStatus: "Rejected",
           exclusionReason: `Proctoring Disqualification: ${att.failureReason || "3 strikes reached"}`,
         });
       } else if (att.status !== "Completed") {
         disqualifiedOrIncomplete.push({
           ...baseInfo,
-          eligibilityStatus: "Ineligible",
           shortlistStatus: "Rejected",
           exclusionReason: `Incomplete Submission (Status: ${att.status})`,
         });
@@ -108,60 +98,11 @@ export const runShortlist = async (req, res) => {
 
     const validCompletedCount = completedAttempts.length;
 
-    // Stage 2: Filter by Academic Eligibility (CGPA, Backlogs, Branch, GradYear)
-    const passedEligibility = [];
-    const failedEligibility = [];
-
-    completedAttempts.forEach((cand) => {
-      let isEligible = true;
-      const reasons = [];
-
-      if (cand.cgpa < minCgpa) {
-        isEligible = false;
-        reasons.push(`CGPA ${cand.cgpa} below minimum ${minCgpa}`);
-      }
-      if (cand.backlogs > maxBacklogs) {
-        isEligible = false;
-        reasons.push(`Active backlogs (${cand.backlogs}) exceeds allowed (${maxBacklogs})`);
-      }
-      if (Array.isArray(graduationYears) && graduationYears.length > 0) {
-        if (!graduationYears.includes(cand.gradYear)) {
-          isEligible = false;
-          reasons.push(`Graduation year ${cand.gradYear} not in target years [${graduationYears.join(", ")}]`);
-        }
-      }
-      if (Array.isArray(branches) && branches.length > 0) {
-        const matchesBranch = branches.some((b) =>
-          cand.branch.toLowerCase().includes(b.toLowerCase())
-        );
-        if (!matchesBranch) {
-          isEligible = false;
-          reasons.push(`Branch '${cand.branch}' not in eligible branches [${branches.join(", ")}]`);
-        }
-      }
-
-      if (isEligible) {
-        passedEligibility.push({
-          ...cand,
-          eligibilityStatus: "Eligible",
-        });
-      } else {
-        failedEligibility.push({
-          ...cand,
-          eligibilityStatus: "Ineligible",
-          shortlistStatus: "Rejected",
-          exclusionReason: reasons.join("; "),
-        });
-      }
-    });
-
-    const passedEligibilityCount = passedEligibility.length;
-
-    // Stage 3: Apply Overall Score Cutoff
+    // Stage 2: Apply Overall Score Cutoff
     const passedOverall = [];
     const failedOverall = [];
 
-    passedEligibility.forEach((cand) => {
+    completedAttempts.forEach((cand) => {
       if (cand.percentage >= minTotalScorePercentage) {
         passedOverall.push(cand);
       } else {
@@ -245,14 +186,12 @@ export const runShortlist = async (req, res) => {
       ...capacityExcluded,
       ...failedSectional,
       ...failedOverall,
-      ...failedEligibility,
       ...disqualifiedOrIncomplete,
     ];
 
     const waterfall = {
       totalInvited,
       validCompleted: validCompletedCount,
-      passedEligibility: passedEligibilityCount,
       passedOverallCutoff: passedOverallCutoffCount,
       passedSectionalCutoffs: passedSectionalCutoffsCount,
       finalShortlisted: finalShortlist.length,
@@ -263,10 +202,6 @@ export const runShortlist = async (req, res) => {
       assessmentId: assessment._id,
       companyId: req.companyId,
       filterConfig: {
-        minCgpa,
-        maxBacklogs,
-        graduationYears,
-        branches,
         minTotalScorePercentage,
         topNCapacity,
         minSectionalPercentage,
@@ -275,7 +210,6 @@ export const runShortlist = async (req, res) => {
       candidateCountsWaterfall: {
         totalInvited: waterfall.totalInvited,
         validCompleted: waterfall.validCompleted,
-        passedEligibility: waterfall.passedEligibility,
         passedOverallCutoff: waterfall.passedOverallCutoff,
         passedSectionalCutoffs: waterfall.passedSectionalCutoffs,
       },
@@ -335,15 +269,10 @@ export const exportShortlistCSV = async (req, res) => {
       "Rank",
       "Candidate Name",
       "Candidate Email",
-      "CGPA",
-      "Backlogs",
-      "Branch",
-      "Graduation Year",
       "Total Score",
       "Percentage",
       "Time Taken (Seconds)",
       "Proctoring Status",
-      "Eligibility Status",
       "Shortlist Status",
       "Exclusion Reason",
     ];
@@ -352,15 +281,10 @@ export const exportShortlistCSV = async (req, res) => {
       c.rank || "",
       c.candidateName || "",
       c.candidateEmail || "",
-      c.cgpa || "",
-      c.backlogs !== undefined ? c.backlogs : "",
-      c.branch || "",
-      c.gradYear || "",
       c.totalScore !== undefined ? c.totalScore : "",
       c.percentage !== undefined ? `${c.percentage}%` : "",
       c.timeTakenSeconds || "",
       c.proctoringStatus || "",
-      c.eligibilityStatus || "",
       c.shortlistStatus || "",
       c.exclusionReason || "",
     ]);
