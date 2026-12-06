@@ -40,11 +40,11 @@ function Auth({ isModel = false, onSuccess = null }) {
       }
     } catch (error) {
       console.error("Google authentication error:", error);
-      setErrorMsg(
-        error.response?.data?.message ||
-          error.message ||
-          "Authentication failed. Please try again."
-      );
+      if (error.code === "auth/unauthorized-domain") {
+        setErrorMsg(`Google sign-in is disabled for ${window.location.hostname}. Ask the project administrator to add this hostname to Firebase Authentication’s authorized domains.`);
+      } else {
+        setErrorMsg(error.response?.data?.message || error.message || "Authentication failed. Please try again.");
+      }
       dispatch(setUserData(null));
     } finally {
       setLoading(false);

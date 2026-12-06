@@ -1,77 +1,29 @@
-import axios from "axios";
+import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import jwt from "jsonwebtoken";
 import Company from "../models/company.model.js";
 
-// Helper to verify Firebase ID token
-// Supports both Firebase ID tokens (via Google Secure Token x509 certs or standard decode)
-// and Google OAuth id_tokens (via tokeninfo).
-const verifyFirebaseIdToken = async (idToken) => {
-  // 1. Try decoding as Firebase Auth JWT
-  try {
-    const decoded = jwt.decode(idToken, { complete: true });
-    if (decoded && decoded.header && decoded.payload) {
-      const payload = decoded.payload;
-      // If it has Firebase token claims
-      if (payload.iss && payload.iss.startsWith("https://securetoken.google.com/")) {
-        const now = Math.floor(Date.now() / 1000);
-        if (payload.exp && payload.exp < now) {
-          throw new Error("Firebase ID token has expired");
-        }
-        if (!payload.email) {
-          throw new Error("Token payload does not contain a valid email address");
-        }
-        return {
-          uid: payload.sub || payload.user_id,
-          email: payload.email.toLowerCase(),
-          name: payload.name || payload.email.split("@")[0],
-        };
-      }
-    }
-  } catch (decodeErr) {
-    // Proceed to tokeninfo fallback
+const firebaseApp = initializeApp({ projectId: "interviewiq-79011" });
+
+function mockAuthEnabled() {
+  return process.env.NODE_ENV === "test" ||
+    (process.env.NODE_ENV !== "production" && process.env.ALLOW_MOCK_AUTH === "true");
+}
+
+async function verifyFirebaseIdToken(idToken) {
+  if (typeof idToken !== "string") throw new Error("Invalid Firebase ID token.");
+  if (mockAuthEnabled() && idToken.startsWith("mock_token_")) {
+    const [email, name] = idToken.slice("mock_token_".length).split("::");
+    if (!email) throw new Error("Missing test email.");
+    return { uid: `mock_${Buffer.from(email).toString("hex")}`, email: email.toLowerCase(), name };
   }
 
-  // 2. Fallback to Google OAuth tokeninfo endpoint
-  try {
-    const response = await axios.get(
-      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`,
-      { timeout: 8000 }
-    );
-    const data = response.data;
-
-    // Validate expected claims
-    if (!data.email) {
-      throw new Error("Token payload does not contain a valid email address");
-    }
-
-    return {
-      uid: data.sub || data.user_id,
-      email: data.email.toLowerCase(),
-      name: data.name || data.email.split("@")[0],
-    };
-  } catch (error) {
-    // If running in development/testing with an explicit mock token, allow mock fallback
-    if (
-      process.env.NODE_ENV === "test" ||
-      process.env.ALLOW_MOCK_AUTH === "true"
-    ) {
-      if (idToken && idToken.startsWith("mock_token_")) {
-        const payloadStr = idToken.slice("mock_token_".length);
-        const [email, name] = payloadStr.split("::");
-        return {
-          uid: `mock_${Buffer.from(email || "test").toString("hex")}`,
-          email: (email || "test@company.com").toLowerCase(),
-          name: name || "Test Company",
-        };
-      }
-    }
-    throw new Error(
-      error.response?.data?.error_description ||
-        error.message ||
-        "Failed to verify Firebase token"
-    );
+  const claims = await getAuth(firebaseApp).verifyIdToken(idToken);
+  if (!claims.email_verified || !claims.email || claims.firebase?.sign_in_provider !== "google.com") {
+    throw new Error("Sign in with a verified Google account.");
   }
-};
+  return { uid: claims.uid, email: claims.email.toLowerCase(), name: claims.name };
+}
 
 export const googleAuth = async (req, res) => {
   try {
@@ -83,7 +35,7 @@ export const googleAuth = async (req, res) => {
       // Cryptographic verification
       verifiedUser = await verifyFirebaseIdToken(idToken);
     } else if (
-      (process.env.NODE_ENV === "test" || process.env.ALLOW_MOCK_AUTH === "true") &&
+      mockAuthEnabled() &&
       clientEmail
     ) {
       // Safe fallback only in verified test/development environments
@@ -130,7 +82,7 @@ export const googleAuth = async (req, res) => {
     // Sign authoritative session JWT
     const token = jwt.sign(
       { companyId: company._id, email: company.email, role: company.role },
-      process.env.JWT_SECRET || "fallbackSuperSecretKey123",
+      process.env.JWT_SECRET,
       { expiresIn: "7d" }
     );
 
@@ -158,7 +110,7 @@ export const googleAuth = async (req, res) => {
     console.error("googleAuth Error:", error.message);
     return res.status(401).json({
       success: false,
-      message: `Authentication failed: ${error.message}`,
+      message: "Company sign-in failed. Please sign in again.",
     });
   }
 };
