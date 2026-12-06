@@ -13,6 +13,7 @@ import {
  * Validates the requested amount and currency.
  */
 export const createOrder = async (req, res) => {
+  if (!razorpay) return res.status(503).json({ success: false, message: "Payments are unavailable." });
   try {
     const { amount } = req.body;
     const numericAmount = Number(amount);
@@ -74,6 +75,7 @@ export const createOrder = async (req, res) => {
  * Confirms payment capture status with Razorpay before crediting the wallet.
  */
 export const verifyPayment = async (req, res) => {
+  if (!razorpay) return res.status(503).json({ success: false, message: "Payments are unavailable." });
   try {
     const {
       razorpay_order_id,
@@ -182,6 +184,7 @@ export const handleWebhook = async (req, res) => {
     const signature = req.headers["x-razorpay-signature"];
     const webhookSecret =
       process.env.RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_KEY_SECRET;
+    if (!webhookSecret?.trim()) return res.status(503).json({ message: "Payment webhooks are unavailable." });
 
     if (!signature) {
       return res.status(400).json({ message: "Missing x-razorpay-signature header" });

@@ -4,6 +4,7 @@ import razorpay from "../services/razorpay.service.js";
 import crypto from "crypto"
 
 export const createOrder = async (req,res) => {
+    if (!razorpay) return res.status(503).json({ message: "Payments are unavailable." });
     try {
         const {planId, amount, credits} = req.body;
           if (!amount || !credits) {
@@ -37,6 +38,7 @@ export const createOrder = async (req,res) => {
 
 
 export const verifyPayment = async (req,res) => {
+    if (!razorpay) return res.status(503).json({ message: "Payments are unavailable." });
     try {
         const {razorpay_order_id,
       razorpay_payment_id,
