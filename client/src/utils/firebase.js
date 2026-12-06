@@ -4,7 +4,7 @@
 
 
 import { initializeApp } from "firebase/app";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import { getAuth, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 
 
 const firebaseConfig = {
@@ -17,11 +17,10 @@ const firebaseConfig = {
 };
 
 
-const app = initializeApp(firebaseConfig);
-
-const auth = getAuth(app);
-
-
-const provider = new GoogleAuthProvider();
-
-export {auth, provider };
+export function signInWithGoogle() {
+  if (!firebaseConfig.apiKey?.trim()) {
+    throw new Error("Google sign-in is unavailable. Please contact your portal administrator.");
+  }
+  const app = initializeApp(firebaseConfig);
+  return signInWithPopup(getAuth(app), new GoogleAuthProvider());
+}

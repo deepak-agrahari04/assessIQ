@@ -1,8 +1,7 @@
 import React, { useState } from "react";
 import { FaBuilding } from "react-icons/fa";
 import { FcGoogle } from "react-icons/fc";
-import { signInWithPopup } from "firebase/auth";
-import { auth, provider } from "../utils/firebase";
+import { signInWithGoogle } from "../utils/firebase";
 import { useDispatch } from "react-redux";
 import axios from "axios";
 import { serverUrl } from "../App";
@@ -17,7 +16,7 @@ function Auth({ isModel = false, onSuccess = null }) {
     setLoading(true);
     setErrorMsg("");
     try {
-      const response = await signInWithPopup(auth, provider);
+      const response = await signInWithGoogle();
       const user = response.user;
 
       // Extract cryptographic Firebase ID token
