@@ -60,3 +60,47 @@ export async function uploadProctoringSnapshot(buffer, attemptId) {
     provider: "local",
   };
 }
+
+/**
+ * Uploads an AI interview webcam snapshot JPEG buffer to Cloudinary (or local fallback).
+ * @param {Buffer} buffer
+ * @param {string} sessionId
+ * @returns {Promise<{ url: string, publicId: string, provider: string }>}
+ */
+export async function uploadInterviewSnapshot(buffer, sessionId) {
+  const filename = `interview_${sessionId}_${Date.now()}`;
+
+  if (isCloudinaryConfigured) {
+    return new Promise((resolve, reject) => {
+      const uploadStream = cloudinary.uploader.upload_stream(
+        {
+          folder: `interviewiq/ai-interviews/${sessionId}`,
+          public_id: filename,
+          resource_type: "image",
+          format: "jpg",
+        },
+        (error, result) => {
+          if (error) return reject(error);
+          resolve({
+            url: result.secure_url,
+            publicId: result.public_id,
+            provider: "cloudinary",
+          });
+        }
+      );
+      uploadStream.end(buffer);
+    });
+  }
+
+  const uploadDir = path.resolve(process.cwd(), "uploads", "interview-snapshots");
+  fs.mkdirSync(uploadDir, { recursive: true });
+  const filePath = path.join(uploadDir, `${filename}.jpg`);
+  fs.writeFileSync(filePath, buffer);
+
+  const port = process.env.PORT || 8000;
+  return {
+    url: `http://localhost:${port}/uploads/interview-snapshots/${filename}.jpg`,
+    publicId: filename,
+    provider: "local",
+  };
+}

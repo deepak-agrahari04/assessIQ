@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
-import { FaPlusCircle, FaHistory, FaArrowRight } from "react-icons/fa";
+import { FaPlusCircle, FaHistory, FaArrowRight, FaRobot } from "react-icons/fa";
 import Navbar from "../components/Navbar.jsx";
 import Footer from "../components/Footer.jsx";
 import AuthModel from "../components/AuthModel.jsx";
@@ -41,16 +41,16 @@ function Home() {
             Recruitment Screening Platform
           </span>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-gray-900 tracking-tight leading-tight">
-            Company-Based Online Assessments
+            Company-Based Assessments & AI Interviews
           </h1>
           <p className="mt-3 text-base text-gray-600">
-            Create online assessments, configure coding and MCQ sections, invite candidates with unique access codes, and shortlist top talent.
+            Create coding & MCQ assessments with proctoring, conduct automated voice & webcam AI interviews, and review candidate reports to shortlist top talent.
           </p>
         </div>
 
-        {/* Two Prominent Action Cards */}
+        
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto w-full">
-          {/* Card 1: Create Interview */}
+          {/* Card 1: Create Assessment */}
           <div
             onClick={() => handleCardClick("/dashboard")}
             className="group bg-white rounded-2xl p-8 border border-gray-200 shadow-sm hover:shadow-md hover:border-black transition duration-200 cursor-pointer flex flex-col justify-between"
@@ -67,32 +67,34 @@ function Home() {
               </p>
             </div>
             <div className="flex items-center gap-2 text-sm font-semibold text-black group-hover:gap-3 transition">
-              <span>{userData ? "Open Assessment Creator" : "Sign In to Create"}</span>
+              <span>{userData ? "Manage Assessments & Results" : "Sign In to Create"}</span>
               <FaArrowRight size={14} />
             </div>
           </div>
 
-          {/* Card 2: Interview History */}
+          {/* Card 2: AI Interview */}
           <div
             onClick={() => handleCardClick("/history")}
             className="group bg-white rounded-2xl p-8 border border-gray-200 shadow-sm hover:shadow-md hover:border-black transition duration-200 cursor-pointer flex flex-col justify-between"
           >
             <div>
-              <div className="w-12 h-12 bg-gray-100 text-gray-800 rounded-xl flex items-center justify-center mb-5 group-hover:scale-105 transition">
-                <FaHistory size={20} />
+              <div className="w-12 h-12 bg-black text-white rounded-xl flex items-center justify-center mb-5 group-hover:scale-105 transition">
+                <FaRobot size={22} />
               </div>
               <h2 className="text-xl font-bold text-gray-900 mb-2">
-                 Interview History 
+                AI Interview
               </h2>
               <p className="text-gray-600 text-sm leading-relaxed mb-6">
-                View previous assessments and their results. Track candidate completion, monitor proctoring violations, and export shortlisted candidate CSVs.
+                Conduct automated AI voice interviews. The AI asks questions, evaluates answers, and generates detailed performance reports.
               </p>
             </div>
             <div className="flex items-center gap-2 text-sm font-semibold text-black group-hover:gap-3 transition">
-              <span>{userData ? "View History & Results" : "Sign In to View"}</span>
+              <span>{userData ? "Manage AI Interviews" : "Sign In to Start"}</span>
               <FaArrowRight size={14} />
             </div>
           </div>
+
+         
         </div>
       </main>
 

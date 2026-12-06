@@ -11,6 +11,7 @@ import interviewRouter from './routes/interview.route.js';
 import walletRouter from './routes/wallet.routes.js';
 import assessmentRouter from './routes/assessment.routes.js';
 import candidateRouter from './routes/candidate.routes.js';
+import aiInterviewRouter from './routes/aiInterview.routes.js';
 
 const app = express();
 app.use(cors({
@@ -35,6 +36,7 @@ app.use('/api/payment', walletRouter); // Backwards-compatibility alias
 app.use('/api/assessment', assessmentRouter);
 app.use('/api/candidate', candidateRouter);
 app.use('/api/interview', interviewRouter);
+app.use('/api/ai-interview', aiInterviewRouter);
 
 const PORT = process.env.PORT || 8000;
 app.listen(PORT, () => {
