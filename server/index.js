@@ -1,9 +1,10 @@
+import 'dotenv/config';
 import express from 'express';
-import dotenv from 'dotenv';
 import path from 'path';
+import { fileURLToPath } from 'url';
+import mongoose from 'mongoose';
 import connectDb from './config/connectDb.js';
 import cookieParser from 'cookie-parser';
-dotenv.config();
 import cors from 'cors';
 import authRouter from './routes/auth.routes.js';
 import userRouter from './routes/user.route.js';
@@ -14,8 +15,9 @@ import candidateRouter from './routes/candidate.routes.js';
 import aiInterviewRouter from './routes/aiInterview.routes.js';
 
 const app = express();
+const frontendUrl = process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173';
 app.use(cors({
-  origin: 'http://localhost:5173', // Vite client origin
+  origin: frontendUrl,
   credentials: true, // Allow cookies to be sent
 }));
 
@@ -37,6 +39,19 @@ app.use('/api/assessment', assessmentRouter);
 app.use('/api/candidate', candidateRouter);
 app.use('/api/interview', interviewRouter);
 app.use('/api/ai-interview', aiInterviewRouter);
+
+app.get('/healthz', (_req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({ ready });
+});
+
+app.use('/api', (_req, res) => res.status(404).json({ message: 'API route not found' }));
+
+if (process.env.NODE_ENV === 'production') {
+  const clientDist = fileURLToPath(new URL('../client/dist/', import.meta.url));
+  app.use(express.static(clientDist));
+  app.get('/{*path}', (_req, res) => res.sendFile(path.join(clientDist, 'index.html')));
+}
 
 const PORT = process.env.PORT || 8000;
 app.listen(PORT, () => {

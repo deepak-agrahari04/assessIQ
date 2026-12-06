@@ -2,7 +2,9 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 
-const API = "http://localhost:8000/api/ai-interview";
+import { serverUrl } from "../utils/api.js";
+
+const API = `${serverUrl}/api/ai-interview`;
 
 function ScoreBar({ score, max = 10, color = "indigo" }) {
   const pct = Math.round((score / max) * 100);

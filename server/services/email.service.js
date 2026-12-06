@@ -40,7 +40,8 @@ export const sendInvitationEmail = async ({
   endTime,
   assignedSet,
 }) => {
-  const portalUrl = testUrl || `http://localhost:5173/portal?code=${encodeURIComponent(accessCode)}`;
+  const frontendUrl = process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:5173";
+  const portalUrl = testUrl || `${frontendUrl}/portal?code=${encodeURIComponent(accessCode)}`;
   const formattedStart = startTime ? new Date(startTime).toLocaleString() : "Available upon receipt";
   const formattedEnd = endTime ? new Date(endTime).toLocaleString() : "Check portal instructions";
 

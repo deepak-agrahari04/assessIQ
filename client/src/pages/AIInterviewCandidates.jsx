@@ -2,7 +2,9 @@ import { useState, useEffect } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 
-const API = "http://localhost:8000/api/ai-interview";
+import { serverUrl } from "../utils/api.js";
+
+const API = `${serverUrl}/api/ai-interview`;
 
 export default function AIInterviewCandidates() {
   const { id } = useParams();

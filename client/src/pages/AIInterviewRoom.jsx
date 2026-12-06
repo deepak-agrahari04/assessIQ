@@ -2,7 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
 import axios from "axios";
 
-const API = "http://localhost:8000/api/ai-interview";
+import { serverUrl } from "../utils/api.js";
+
+const API = `${serverUrl}/api/ai-interview`;
 const MAX_TAB_SWITCHES = 3;
 
 // ─── TTS helper ───────────────────────────────────────────────────────────────

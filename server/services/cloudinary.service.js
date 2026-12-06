@@ -55,7 +55,7 @@ export async function uploadProctoringSnapshot(buffer, attemptId) {
 
   const port = process.env.PORT || 8000;
   return {
-    url: `http://localhost:${port}/uploads/snapshots/${filename}.jpg`,
+    url: `${process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`}/uploads/snapshots/${filename}.jpg`,
     publicId: filename,
     provider: "local",
   };
@@ -99,7 +99,7 @@ export async function uploadInterviewSnapshot(buffer, sessionId) {
 
   const port = process.env.PORT || 8000;
   return {
-    url: `http://localhost:${port}/uploads/interview-snapshots/${filename}.jpg`,
+    url: `${process.env.RENDER_EXTERNAL_URL || `http://localhost:${port}`}/uploads/interview-snapshots/${filename}.jpg`,
     publicId: filename,
     provider: "local",
   };

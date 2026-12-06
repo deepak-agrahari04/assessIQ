@@ -2,7 +2,9 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 
-const API = "http://localhost:8000/api/ai-interview";
+import { serverUrl } from "../utils/api.js";
+
+const API = `${serverUrl}/api/ai-interview`;
 
 const statusColors = {
   Draft: "bg-yellow-100 text-yellow-700",

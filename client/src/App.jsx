@@ -19,7 +19,9 @@ import axios from "axios";
 import { useDispatch } from "react-redux";
 import { setUserData } from "./redux/userSlice.js";
 
-export const serverUrl = "http://localhost:8000";
+import { serverUrl } from "./utils/api.js";
+
+export { serverUrl };
 
 function App() {
   const dispatch = useDispatch();

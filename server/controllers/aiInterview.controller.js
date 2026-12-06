@@ -206,7 +206,7 @@ export async function generateInvitation(req, res) {
     await AIInterview.findByIdAndUpdate(interview._id, { $inc: { invitationsSent: 1 } });
 
     // Build invite link (frontend URL)
-    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+    const frontendUrl = process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:5173";
     const inviteLink = `${frontendUrl}/ai-interview/join/${token}`;
 
     // Send email
